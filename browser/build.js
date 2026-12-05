@@ -5,15 +5,17 @@
 //   node browser/build.js            # или: npm run build:browser
 //
 // В расширение входят файлы веб-панели (webview/, shared/, vendor/drakonwidget/) без изменений и
-// файлы browser/. Страницу просмотра viewer.html собирает src/viewer-html.js, как и разметку
-// веб-панели VS Code; версия манифеста — из package.json. Архив собирается без внешних программ:
-// записи сжаты deflate, время записей одинаковое, поэтому одинаковые файлы дают одинаковый архив.
+// файлы browser/. Картинки vendor/drakonwidget/images/ в него не входят: их показывают только
+// палитра и меню правки, а расширение показывает схему без правки. Страницу просмотра viewer.html
+// собирает src/viewer-html.js, как и разметку веб-панели VS Code; версия манифеста — из
+// package.json. Архив собирается без внешних программ: записи сжаты deflate, время записей
+// одинаковое, поэтому одинаковые файлы дают одинаковый архив.
 "use strict"
 
 const fs = require("fs")
 const path = require("path")
 const zlib = require("zlib")
-const { buildViewerHtml, styles, scripts, imagesDir } = require("../src/viewer-html")
+const { buildViewerHtml, styles, scripts } = require("../src/viewer-html")
 
 const root = path.resolve(__dirname, "..")
 const distDir = path.join(root, "dist")
@@ -24,9 +26,6 @@ const hostScripts = ["browser/host.js"]
 
 // Файлы, которые копируются как есть; пути — от корня репозитория и в расширении одинаковые
 function sourceFiles() {
-    const images = fs.readdirSync(path.join(root, imagesDir))
-        .filter((name) => name.endsWith(".png"))
-        .map((name) => imagesDir + "/" + name)
     return [
         "LICENSE",
         "vendor/drakonwidget/LICENSE",
@@ -36,7 +35,7 @@ function sourceFiles() {
         "browser/icons/icon-32.png",
         "browser/icons/icon-48.png",
         "browser/icons/icon-128.png"
-    ].concat(hostStyles, hostScripts, styles, scripts, images)
+    ].concat(hostStyles, hostScripts, styles, scripts)
 }
 
 function build() {

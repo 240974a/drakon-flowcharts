@@ -233,7 +233,8 @@ test/vscode/docker.sh screenshots    # или: xvfb-run -a node test/vscode/scre
 
 Расширение Manifest V3 для браузеров на Chromium (Opera, Яндекс Браузер, Chrome, Edge) показывает
 файлы `.drakon` схемой, без правки. Веб-панель (`webview/`, `shared/`, `vendor/drakonwidget/`)
-входит в него без изменений; вместо VS Code её хозяином становится страница просмотра.
+входит в него без изменений, кроме картинок `vendor/drakonwidget/images/`: их показывают только
+палитра и меню правки. Вместо VS Code хозяином веб-панели становится страница просмотра.
 
 | Файл | Что это |
 |---|---|
