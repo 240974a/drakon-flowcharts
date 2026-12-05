@@ -54,6 +54,8 @@
         text: null,
         diagram: null,
         fileName: "",
+        // Формат текста иконок для виджета: plain или html (webview/drakon-text.js)
+        textFormat: "plain",
         zoom: saved.zoom || defaultZoom,
         colorTheme: DrakonColorThemes.isTheme(body.dataset.colorTheme)
             ? body.dataset.colorTheme
@@ -121,8 +123,10 @@
 
     function openDiagram() {
         hideMessage()
+        var prepared = DrakonText.prepareForWidget(state.diagram)
+        state.textFormat = prepared.textFormat
         renderWidget()
-        var copy = JSON.parse(JSON.stringify(state.diagram))
+        var copy = prepared.diagram
         copy.access = "read"
         // Правок в режиме чтения нет, но setDiagram требует получателя правок
         var sender = { pushEdit: function () { }, stop: function () { } }
@@ -161,7 +165,7 @@
             canvasLabels: "14px " + fontFamily,
             maxWidth: 300,
             imagePath: imagesPath,
-            textFormat: "plain",
+            textFormat: state.textFormat,
             canvasIcons: false,
             canSelect: true,
             centerContent: false,
@@ -230,12 +234,17 @@
     // Чтение текста, ссылки
     // ---------------------------------------------------------------------------------------
 
+    // Текст HTML окно показывает обычным текстом
     function showContent(prim) {
-        widgets.largeBoxRo(prim.left, prim.top, "", prim.content)
+        widgets.largeBoxRo(prim.left, prim.top, "", widgetTextToPlain(prim.content))
     }
 
     function showSecondary(prim) {
-        widgets.largeBoxRo(prim.left, prim.top, "", prim.secondary)
+        widgets.largeBoxRo(prim.left, prim.top, "", widgetTextToPlain(prim.secondary))
+    }
+
+    function widgetTextToPlain(value) {
+        return DrakonText.toPlain(DrakonText.fromWidget(value, state.textFormat))
     }
 
     function showLink(prim) {
@@ -337,7 +346,8 @@
 
     // Над заголовком схемы — описание схемы (поле description файла), над иконкой — её поле
     // hint. Поле hint — расширение формата: DrakonWidget его не показывает и не правит,
-    // DrakonHub при правке иконки сохраняет. Подсказка — атрибут title элемента под
+    // DrakonHub при правке иконки сохраняет. Описание, написанное в DrakonHub, хранится как
+    // HTML и выводится обычным текстом. Подсказка — атрибут title элемента под
     // указателем. Виджет обрабатывает движение мыши на своём элементе: до него панель
     // сбрасывает запомненную иконку, после него ставит подсказку по иконке, которую виджет
     // передал в getCursorForItem
@@ -361,7 +371,7 @@
         var source = prim.type === "header"
             ? state.diagram.description
             : hintOf(state.diagram.items[prim.id])
-        return typeof source === "string" ? source.trim() : ""
+        return DrakonText.toPlain(source).trim()
     }
 
     // Иконку под указателем виджет называет идентификатором элемента items файла

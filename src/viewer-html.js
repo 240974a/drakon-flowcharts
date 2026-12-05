@@ -13,6 +13,7 @@ const scripts = [
     "vendor/drakonwidget/simplewidgets.js",
     "shared/drakon-common.js",
     "webview/color-themes.js",
+    "webview/drakon-text.js",
     "webview/viewer.js"
 ]
 const imagesDir = "vendor/drakonwidget/images"

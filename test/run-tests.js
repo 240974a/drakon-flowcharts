@@ -392,6 +392,60 @@ async function testTooltips(browser, baseUrl) {
     await page.close()
 }
 
+// Схема из DrakonHub: часть текста — HTML, остальное — обычный текст
+async function testHtmlText(browser, baseUrl) {
+    console.log("Текст HTML из DrakonHub")
+    const diagram = JSON.parse(fs.readFileSync(samplePath, "utf8"))
+    diagram.description = "<p>Первая строка</p><p>Вторая <strong>строка</strong></p>"
+    diagram.items.a1.content = "<p>Принять <strong>карту</strong> <b>сразу</b></p>" +
+        "<style>body { display: none }</style><script>window.__injected = 1</script>"
+    diagram.items.sh1.secondary = "<p onclick=\"window.__injected = 2\">банкомат → банк</p>"
+    diagram.items.a3.content = "x < y & z\nвторая строка"
+    const { page, errors } = await openViewer(browser, baseUrl, "light", "ru")
+    await postUpdate(page, JSON.stringify(diagram), "atm-withdrawal.drakon")
+
+    const a1 = await page.evaluate(() => {
+        const icon = [...document.querySelectorAll(".drakon-icon-content")].find((e) => e.innerText.includes("Принять"))
+        return icon && { text: icon.innerText.trim(), strong: icon.querySelectorAll("strong").length,
+            style: icon.querySelectorAll("style, script").length }
+    })
+    check(a1 && a1.text === "Принять карту сразу", `текст HTML выведен без тегов (${a1 && a1.text})`)
+    check(a1 && a1.strong === 2, "жирный текст выведен, <b> заменён на <strong>")
+    check(a1 && a1.style === 0, "теги <style> и <script> из файла в схему не попали")
+    check(await page.evaluate(() => getComputedStyle(document.body).display !== "none" && window.__injected === undefined),
+        "стили и скрипты из файла не действуют")
+
+    const a3 = await page.evaluate(() => {
+        const icon = [...document.querySelectorAll(".drakon-icon-content")].find((e) => e.innerText.includes("x <"))
+        return icon && [...icon.querySelectorAll("p")].map((line) => line.textContent)
+    })
+    check(a3 && a3.join("|") === "x < y & z|вторая строка", `обычный текст со знаками < и & выведен как есть (${a3 && a3.join("|")})`)
+    check(!(await page.evaluate(() => document.getElementById("editor-area").innerText.includes("<p>"))),
+        "в схеме нет тегов текстом")
+
+    check((await tooltipAt(page, diagram.name)) === "Первая строка\nВторая строка",
+        "описание из HTML в подсказке — обычным текстом")
+
+    const target = await page.locator(".drakon-icon-content", { hasText: "Принять" }).first().boundingBox()
+    await page.mouse.dblclick(target.x + target.width / 2, target.y + target.height / 2)
+    await page.waitForTimeout(300)
+    const popupText = await page.evaluate(() => {
+        const area = document.querySelector("#popup-root textarea")
+        return area ? area.value : ""
+    })
+    check(popupText === "Принять карту сразу", `окно текста иконки показывает текст без тегов (${popupText})`)
+
+    // Обратное преобразование: от виджета в файл возвращается тот же текст
+    const roundTrip = await page.evaluate(() => {
+        const samples = ["x < y & z", "a\nb", "&lt;не тег&gt;", "<<подпрограмма>>", "<p>абзац</p>"]
+        return samples.map((value) => DrakonText.fromWidget(DrakonText.toWidget(value, "html"), "html") === value)
+    })
+    check(roundTrip.every(Boolean), `текст после показа виджетом возвращается в файл без изменений (${roundTrip.join(",")})`)
+
+    check(errors.length === 0, "ошибок в консоли нет" + (errors.length ? ": " + errors.join("; ") : ""))
+    await page.close()
+}
+
 async function testEnglish(browser, baseUrl) {
     console.log("Английский интерфейс")
     const sample = fs.readFileSync(samplePath, "utf8")
@@ -473,6 +527,7 @@ async function main() {
         await testInitialColorTheme(browser, baseUrl)
         await testPanning(browser, baseUrl)
         await testTooltips(browser, baseUrl)
+        await testHtmlText(browser, baseUrl)
         await testEnglish(browser, baseUrl)
     } finally {
         await browser.close()

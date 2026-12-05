@@ -94,8 +94,9 @@ object with icons by id. There are no coordinates: the layout is computed by
 [DrakonWidget](https://github.com/stepan-mitkin/drakonwidget), so a change of one icon is a change of
 a few lines in `git diff`. Files exported from [DrakonHub](https://drakonhub.com) open as they are.
 
-Known limitation: DrakonHub stores icon text edited in its editor as HTML (`<p>…</p>`), and this
-extension shows such text with the tags.
+DrakonHub stores icon text written in its editor as HTML (`<p>…</p>`, bold, italic, lists), and the
+extension shows it formatted. HTML from a file is cleaned up before display: only text formatting
+tags are kept, without attributes, so a file cannot run scripts or restyle the editor.
 
 ## Settings
 
