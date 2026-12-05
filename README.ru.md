@@ -162,10 +162,53 @@ Chromium: Opera, Яндекс Браузере, Chrome, Edge. Схема пок�
    `dist/browser` (или каталог с распакованным архивом).
 4. Для локальных файлов — в подробностях о расширении разрешить доступ к ссылкам на файлы.
 
+## В Gitea
+
+Модуль показа для Gitea из того же репозитория показывает файлы `.drakon` схемой на странице файла
+в любом браузере, без расширения. Схема показывается только для просмотра. Проверен на Gitea 1.27.2.
+
+- Кнопка **View Source** (`<>`) в шапке файла или кнопка `{ }` на панели инструментов схемы
+  показывает текст файла.
+- Относительная ссылка действия открывает другой файл репозитория на той же вкладке, абсолютная — на
+  новой вкладке.
+- Светлый или тёмный вариант — по теме Gitea, язык интерфейса — язык браузера (русский или
+  английский).
+
+Модуль ставит администратор Gitea:
+
+1. Собрать: `npm install`, затем `npm run build:gitea`. Получится архив
+   `dist/drakon-flowcharts-gitea-<версия>.tar.gz`.
+2. Распаковать его в каталог настроек Gitea (`$GITEA_CUSTOM`; в образе Docker `gitea/gitea` —
+   `/data/gitea`):
+
+   ```bash
+   tar -xzf drakon-flowcharts-gitea-0.3.0.tar.gz -C /data/gitea
+   ```
+
+   Файлы страницы схемы окажутся в `public/assets/drakon-flowcharts/` (Gitea отдаёт их по адресу
+   `/assets/drakon-flowcharts/`), программа показа — в `drakon-flowcharts/drakon-gitea-render`.
+3. Дописать в `app.ini` раздел из `drakon-flowcharts/app.ini`, указав путь к программе показа в своём
+   каталоге настроек, и перезапустить Gitea:
+
+   ```ini
+   [markup.drakon]
+   ENABLED = true
+   FILE_EXTENSIONS = .drakon
+   RENDER_COMMAND = /data/gitea/drakon-flowcharts/drakon-gitea-render
+   IS_INPUT_FILE = false
+   RENDER_CONTENT_MODE = iframe
+   ```
+
+   Если в `ROOT_URL` есть подкаталог (`https://example.com/git/`), адрес файлов страницы с ним
+   передают аргументом: `drakon-gitea-render /git/assets/drakon-flowcharts`.
+
+Программа показа — сценарий оболочки: ей нужны только `sh` и `sed`, в образе Docker Gitea они есть.
+Страницу схемы Gitea показывает в изолированном фрейме (`RENDER_CONTENT_MODE = iframe`): доступа к
+сеансу пользователя в Gitea у неё нет.
+
 ## Планы
 
 - Редактор оформленного текста иконок, как в DrakonHub: жирный, курсив и списки без набора HTML.
-- Модуль показа для Gitea: файлы `.drakon` схемой на странице файла в любом браузере.
 
 ## Благодарности
 
@@ -175,4 +218,5 @@ Chromium: Opera, Яндекс Браузере, Chrome, Edge. Схема пок�
 
 ## Лицензия
 
-[MIT](LICENSE). Сборка и проверка расширения — [DEVELOPMENT.md](DEVELOPMENT.md).
+[MIT](LICENSE). Сборка и проверка расширений и модуля показа для Gitea —
+[DEVELOPMENT.md](DEVELOPMENT.md).

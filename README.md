@@ -156,10 +156,54 @@ Until the extension appears in the Opera add-ons catalog, install it from the re
    folder with the unpacked zip).
 4. For local files, open the extension details and allow access to file URLs.
 
+## In Gitea
+
+A renderer for Gitea from the same repository shows `.drakon` files as diagrams on the file page,
+in any browser and without an extension. It shows diagrams for viewing only. Checked with Gitea
+1.27.2.
+
+- The **View Source** button (`<>`) in the file header or the `{ }` button on the diagram toolbar
+  shows the file text.
+- A relative action link opens another file of the repository in the same tab, an absolute one opens
+  in a new tab.
+- The light or dark variant follows the Gitea theme, the interface follows the browser language
+  (English or Russian).
+
+The Gitea administrator installs it:
+
+1. Build it: `npm install`, then `npm run build:gitea`. The result is
+   `dist/drakon-flowcharts-gitea-<version>.tar.gz`.
+2. Unpack it into the Gitea custom directory (`$GITEA_CUSTOM`; `/data/gitea` in the `gitea/gitea`
+   Docker image):
+
+   ```bash
+   tar -xzf drakon-flowcharts-gitea-0.3.0.tar.gz -C /data/gitea
+   ```
+
+   The diagram page files go to `public/assets/drakon-flowcharts/` (Gitea serves them at
+   `/assets/drakon-flowcharts/`), the renderer to `drakon-flowcharts/drakon-gitea-render`.
+3. Add the section from `drakon-flowcharts/app.ini` to `app.ini`, with the path to the renderer in
+   your custom directory, and restart Gitea:
+
+   ```ini
+   [markup.drakon]
+   ENABLED = true
+   FILE_EXTENSIONS = .drakon
+   RENDER_COMMAND = /data/gitea/drakon-flowcharts/drakon-gitea-render
+   IS_INPUT_FILE = false
+   RENDER_CONTENT_MODE = iframe
+   ```
+
+   If `ROOT_URL` has a sub-path (`https://example.com/git/`), give the address of the page files
+   with it as an argument: `drakon-gitea-render /git/assets/drakon-flowcharts`.
+
+The renderer is a shell script: it needs only `sh` and `sed`, which the Gitea Docker image has. Gitea
+shows its page in an isolated frame (`RENDER_CONTENT_MODE = iframe`): the diagram page has no access
+to the Gitea session of the user.
+
 ## Roadmap
 
 - A rich text editor for icon text, as in DrakonHub: bold, italics and lists without writing HTML.
-- A renderer for Gitea: `.drakon` files shown as diagrams on the file page in any browser.
 
 ## Credits
 
@@ -169,4 +213,5 @@ Until the extension appears in the Opera add-ons catalog, install it from the re
 
 ## License
 
-[MIT](LICENSE). Building and testing the extension: [DEVELOPMENT.md](DEVELOPMENT.md) (in Russian).
+[MIT](LICENSE). Building and testing the extensions and the Gitea renderer:
+[DEVELOPMENT.md](DEVELOPMENT.md) (in Russian).

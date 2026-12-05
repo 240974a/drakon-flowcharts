@@ -4,7 +4,7 @@
 // - acquireVsCodeApi: сообщения веб-панели обрабатывает этот сценарий;
 // - язык интерфейса (data-language) — язык браузера;
 // - класс темы body (vscode-light, vscode-dark) — по светлой или тёмной теме системы, переменные
-//   --vscode-* задаёт browser/host.css;
+//   --vscode-* задаёт shared/host-theme.css;
 // - цветовая тема схемы (data-color-theme) — выбор на панели инструментов, общий для всех
 //   страниц просмотра (localStorage расширения).
 //

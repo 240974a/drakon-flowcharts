@@ -19,7 +19,7 @@ const root = path.resolve(__dirname, "..")
 const distDir = path.join(root, "dist")
 const outDir = path.join(distDir, "browser")
 
-const hostStyles = ["browser/host.css"]
+const hostStyles = ["shared/host-theme.css", "browser/host.css"]
 const hostScripts = ["browser/host.js"]
 
 // Файлы, которые копируются как есть; пути — от корня репозитория и в расширении одинаковые

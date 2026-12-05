@@ -115,7 +115,9 @@
     "test:vscode": "node test/vscode/run.js",
     "package": "vsce package",
     "build:browser": "node browser/build.js",
-    "test:browser": "node test/browser/run-tests.js"
+    "test:browser": "node test/browser/run-tests.js",
+    "build:gitea": "node gitea/build.js",
+    "test:gitea": "bash test/gitea/gitea.sh"
   },
   "devDependencies": {
     "@vscode/test-electron": "^3.1.0",

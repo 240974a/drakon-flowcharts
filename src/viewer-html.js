@@ -1,9 +1,10 @@
 // Разметка веб-панели схемы ДРАКОН: просмотр и правка.
 //
 // Модуль не зависит от vscode: тест собирает ту же разметку с адресами ресурсов обычного
-// http-сервера и проверяет её в браузере вместе с политикой безопасности (CSP). Сборка
-// расширения для браузера (browser/build.js) получает из него страницу просмотра со своими
-// стилями и сценарием, который подменяет API веб-панели VS Code.
+// http-сервера и проверяет её в браузере вместе с политикой безопасности (CSP). Сборки
+// расширения для браузера (browser/build.js) и модуля показа для Gitea (gitea/build.js) получают
+// из него страницу просмотра со своими стилями и сценарием, который подменяет API веб-панели
+// VS Code.
 "use strict"
 
 const crypto = require("crypto")
@@ -47,11 +48,12 @@ function escapeAttr(value) {
  *     источнику cspSource (статическая страница расширения для браузера)
  * @param {string[]} [params.hostStyles] стили страницы-хозяина, после стилей веб-панели
  * @param {string[]} [params.hostScripts] сценарии страницы-хозяина, до сценариев веб-панели
+ * @param {string} [params.bodyStart] разметка страницы-хозяина в начале body, вставляется как есть
  * @returns {string}
  */
 function buildViewerHtml({
     resource, cspSource, language, colorTheme = "", editable = false, nonce = createNonce(),
-    hostStyles = [], hostScripts = []
+    hostStyles = [], hostScripts = [], bodyStart = ""
 }) {
     // DrakonWidget и simplewidgets создают теги <style> из кода, поэтому style-src включает
     // 'unsafe-inline'; скрипты разрешены только с разовым ключом либо только из cspSource
@@ -83,7 +85,7 @@ ${links}
 
 <body data-language="${escapeAttr(language)}" data-color-theme="${escapeAttr(colorTheme)}"
     data-editable="${editable ? "true" : "false"}" data-images="${escapeAttr(resource(imagesDir) + "/")}">
-    <div id="editor-area"></div>
+${bodyStart ? "    " + bodyStart + "\n" : ""}    <div id="editor-area"></div>
     <div id="palette" hidden></div>
     <div id="toolbar">
         <select id="color-theme-select"></select>
