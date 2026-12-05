@@ -6,7 +6,7 @@ JSON file, and edits of the JSON text redraw the diagram as you type.
 
 [Описание на русском](README.ru.md)
 
-![An ATM cash withdrawal algorithm as a DRAKON diagram in VS Code](media/screenshot-light-en.png)
+![A sensor polling algorithm as a DRAKON diagram in VS Code, the "By meaning" theme](media/screenshot-dark-en.png)
 
 ## Why DRAKON
 
@@ -17,11 +17,13 @@ flowchart but adds strict layout rules, so every diagram is read the same way:
 - **Lines never cross.**
 - **Branches instead of arrows that jump.** A long algorithm is split into named branches (columns)
   read left to right. A branch ends with an address: the name of the branch to go to next.
-- **A retry is just an address.** In the ATM example above, a wrong PIN leads to the address "PIN"
+- **A retry is just an address.** In the ATM example below, a wrong PIN leads to the address "PIN"
   at the bottom of the column. A classic flowchart draws the same retry as an arrow going back up
   across the diagram, and every new retry adds one more such arrow.
 - **The main path goes straight down.** "Yes" continues down and exceptions turn right, so the
   normal course of events forms one vertical line.
+
+![An ATM cash withdrawal algorithm as a DRAKON diagram in VS Code](media/screenshot-light-en.png)
 
 Open `samples/en/atm-withdrawal.drakon` from the repository to see it for yourself: six branches,
 three ways back to an earlier step and not a single crossing.
@@ -91,9 +93,8 @@ branches, repeats, waits or calls another diagram stand out across the whole dia
 | comment | pale gray, muted text | an explanation, not a step |
 
 The palette has no red–green pair, so the colors stay distinguishable with color vision
-deficiencies. Text contrast is at least 7:1 (WCAG AAA), muted comment text at least 4.5:1.
-
-![A DRAKON diagram with a dark VS Code theme](media/screenshot-dark-en.png)
+deficiencies. Text contrast is at least 7:1 (WCAG AAA), muted comment text at least 4.5:1. The
+picture at the top of this page shows every group of the table in the dark variant.
 
 ## Tooltips: `description` and `hint`
 
