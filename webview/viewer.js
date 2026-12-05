@@ -115,17 +115,17 @@
     // Полосы прокрутки виджет рисует у правого и нижнего края; там левая кнопка остаётся его
     var scrollBarZone = 20
 
-    // Панель вставки: картинка из vendor/drakonwidget/images, тип иконки виджета, клавиша.
-    // Пустая запись — промежуток между группами
+    // Панель вставки: картинка из vendor/drakonwidget/images, тип иконки виджета, физическая
+    // клавиша (KeyboardEvent.code). Пустая запись — промежуток между группами
     var palette = [
-        { image: "action.png", type: "action", key: "a" },
-        { image: "question.png", type: "question", key: "q" },
-        { image: "select.png", type: "select", key: "s" },
-        { image: "case.png", type: "case", key: "c" },
-        { image: "foreach.png", type: "foreach", key: "l" },
+        { image: "action.png", type: "action", code: "KeyA" },
+        { image: "question.png", type: "question", code: "KeyQ" },
+        { image: "select.png", type: "select", code: "KeyS" },
+        { image: "case.png", type: "case", code: "KeyC" },
+        { image: "foreach.png", type: "foreach", code: "KeyL" },
         null,
         { image: "silhouette.png", command: "silhouette" },
-        { image: "branch.png", type: "branch", key: "b" },
+        { image: "branch.png", type: "branch", code: "KeyB" },
         null,
         { image: "insertion.png", type: "insertion" },
         { image: "comment.png", type: "comment" },
@@ -690,36 +690,61 @@
         panel.appendChild(space)
     }
 
-    // Клавиши правки работают, когда фокус на схеме, а не в поле ввода или окне. Ctrl+Z, Ctrl+Y и
-    // Ctrl+S веб-панель передаёт VS Code: отмену, повтор и сохранение выполняет он. Копирование,
-    // вырезание и вставку VS Code возвращает веб-панели событиями copy, cut и paste.
-    // Отмена и повтор в поле ввода окна правки текста относятся к самому полю: такое нажатие
-    // не доходит до обработчика VS Code на window, и браузер отменяет набор в поле
+    // Клавиши правки работают, когда фокус на схеме, а не в поле ввода или окне. Буквы вставки и
+    // сочетания с Ctrl сверяются по физической клавише (KeyboardEvent.code): в русской раскладке
+    // клавиша A даёт «ф». Escape убирает места вставки.
+    //
+    // Ctrl+C, Ctrl+X и Ctrl+V (Cmd на macOS) веб-панель обрабатывает сама и не передаёт VS Code:
+    // буфер обмена у схем свой, а событие paste по Ctrl+V до веб-панели без поля ввода не доходит.
+    // События copy, cut и paste (меню «Правка» VS Code) обрабатываются так же. Ctrl+Z, Ctrl+Y и
+    // Ctrl+S уходят VS Code: отмену, повтор и сохранение выполняет он. Отмена и повтор в поле ввода
+    // окна правки текста относятся к самому полю: такое нажатие не доходит до обработчика VS Code
+    // на window, и браузер отменяет набор в поле
     function initShortcuts() {
         var keys = {
             Delete: function () { drakon.deleteSelection() },
             Backspace: function () { drakon.deleteSelection() },
             Enter: function () { drakon.editContent() },
+            Escape: function () { drakon.redraw() },
             ArrowUp: function () { drakon.arrowUp() },
             ArrowDown: function () { drakon.arrowDown() },
             ArrowLeft: function () { drakon.arrowLeft() },
             ArrowRight: function () { drakon.arrowRight() }
         }
+        var codes = {}
         palette.forEach(function (entry) {
-            if (entry && entry.key) {
-                keys[entry.key] = function () { drakon.showInsertionSockets(entry.type) }
+            if (entry && entry.code) {
+                codes[entry.code] = function () { drakon.showInsertionSockets(entry.type) }
             }
         })
+        // Сочетания с Ctrl: действие и признак «только при правке»
+        var clipboardCodes = {
+            KeyC: { editOnly: false, run: function () { drakon.copySelection() } },
+            KeyX: { editOnly: true, run: function () { drakon.cutSelection() } },
+            KeyV: { editOnly: true, run: function () { drakon.showPaste() } }
+        }
 
         document.addEventListener("keydown", function (evt) {
             if (isUndoRedoKey(evt) && isTextField(evt.target)) {
                 evt.stopPropagation()
                 return
             }
-            if (!state.editable || evt.ctrlKey || evt.metaKey || evt.altKey || !canUseKeys(evt)) {
+            if (evt.altKey || !canUseKeys(evt)) {
                 return
             }
-            var action = keys[evt.key] || keys[evt.key.toLowerCase()]
+            if (evt.ctrlKey || evt.metaKey) {
+                var command = evt.shiftKey ? undefined : clipboardCodes[evt.code]
+                if (command && (state.editable || !command.editOnly)) {
+                    evt.preventDefault()
+                    evt.stopPropagation()
+                    command.run()
+                }
+                return
+            }
+            if (!state.editable) {
+                return
+            }
+            var action = keys[evt.key] || codes[evt.code]
             if (action) {
                 evt.preventDefault()
                 action()
@@ -759,10 +784,9 @@
         return tag === "input" || tag === "textarea" || !!(target && target.isContentEditable)
     }
 
-    // Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z (Cmd на macOS)
+    // Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z (Cmd на macOS) в любой раскладке
     function isUndoRedoKey(evt) {
-        var key = evt.key ? evt.key.toLowerCase() : ""
-        return (evt.ctrlKey || evt.metaKey) && !evt.altKey && (key === "z" || key === "y")
+        return (evt.ctrlKey || evt.metaKey) && !evt.altKey && (evt.code === "KeyZ" || evt.code === "KeyY")
     }
 
     function hasPopup() {

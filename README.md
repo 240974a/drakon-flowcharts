@@ -54,13 +54,14 @@ three ways back to an earlier step and not a single crossing.
 
 - **Insert an icon:** pick it on the palette on the left, or press `A` (action), `Q` (question),
   `S` (choice), `C` (case), `L` (loop) or `B` (branch), then click one of the yellow insertion points.
+  `Esc` hides the insertion points. Keys work in any keyboard layout.
 - **Edit text:** double-click an icon, or select it and press `Enter`. Right-click opens the menu:
   text, upper text, link, format, delete, and two items of this extension: **Tooltip…** (the `hint`
   field) and, on the title, **Flowchart description…**.
 - **Select:** click an icon; `Shift` + drag draws a selection frame; the arrow keys move the
   selection to the neighboring icon.
-- **Move icons:** cut (`Ctrl+X`), paste (`Ctrl+V`) and click an insertion point. Copied icons can be
-  pasted into another diagram open in VS Code.
+- **Copy and move icons:** copy (`Ctrl+C`) or cut (`Ctrl+X`), paste (`Ctrl+V`) and click an
+  insertion point. Copied icons can be pasted into another diagram open in VS Code.
 - **Delete:** `Delete` or `Backspace`.
 - **Format:** fill, border and text colors, border width and text alignment of icons; background,
   lines and default icon colors of the whole diagram (right-click empty space, **Flowchart format**).

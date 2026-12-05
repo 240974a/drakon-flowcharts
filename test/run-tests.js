@@ -231,7 +231,14 @@ async function canvasPixel(page, x, y) {
     return page.evaluate(([px, py]) => {
         const canvas = document.querySelector("#editor-area canvas")
         const factor = canvas.width / canvas.getBoundingClientRect().width
-        const data = canvas.getContext("2d").getImageData(Math.round(px * factor), Math.round(py * factor), 1, 1).data
+        // Чтение идёт из копии холста: многократное getImageData с холста виджета Chromium
+        // отмечает в консоли предупреждением о willReadFrequently
+        const copy = document.createElement("canvas")
+        copy.width = canvas.width
+        copy.height = canvas.height
+        const context = copy.getContext("2d", { willReadFrequently: true })
+        context.drawImage(canvas, 0, 0)
+        const data = context.getImageData(Math.round(px * factor), Math.round(py * factor), 1, 1).data
         return "#" + [data[0], data[1], data[2]].map((v) => v.toString(16).padStart(2, "0")).join("")
     }, [x, y])
 }
@@ -515,7 +522,13 @@ async function socketPoints(page) {
         const canvas = document.querySelector("#editor-area canvas")
         const rect = canvas.getBoundingClientRect()
         const factor = canvas.width / rect.width
-        const data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data
+        // Чтение из копии холста, как в canvasPixel
+        const copy = document.createElement("canvas")
+        copy.width = canvas.width
+        copy.height = canvas.height
+        const context = copy.getContext("2d", { willReadFrequently: true })
+        context.drawImage(canvas, 0, 0)
+        const data = context.getImageData(0, 0, canvas.width, canvas.height).data
         const points = []
         for (let y = 0; y < canvas.height; y += 2) {
             for (let x = 0; x < canvas.width; x += 2) {
@@ -568,6 +581,14 @@ async function acceptEditBox(page, value) {
     await page.fill("#popup-root textarea, #popup-root input", value)
     await page.locator("#popup-root .generic-button", { hasText: "Принять" }).first().click()
     await page.waitForTimeout(400)
+}
+
+// Нажатие клавиши событием keydown с заданными key и code: так проверяется другая раскладка
+async function pressKey(page, init) {
+    await page.evaluate((options) => {
+        document.body.dispatchEvent(new KeyboardEvent("keydown", Object.assign({ bubbles: true, cancelable: true }, options)))
+    }, init)
+    await page.waitForTimeout(300)
 }
 
 async function testEditing(browser, baseUrl) {
@@ -634,11 +655,17 @@ async function testEditing(browser, baseUrl) {
     diagram = await lastEditedDiagram(page)
     check(!("a2" in diagram.items) && diagram.items.q1.one === "b2", "клавиша Delete удаляет выделенную иконку")
 
-    // Клавиша вставки
+    // Клавиша вставки, Escape; в русской раскладке клавиша A даёт «ф»
     await page.keyboard.press("q")
     await page.waitForTimeout(300)
     check((await socketPoints(page)).length > 0, "клавиша Q показывает места вставки вопроса")
     await page.keyboard.press("Escape")
+    await page.waitForTimeout(300)
+    check((await socketPoints(page)).length === 0, "Escape убирает места вставки")
+    await pressKey(page, { key: "ф", code: "KeyA" })
+    check((await socketPoints(page)).length > 0, "клавиша вставки работает в русской раскладке")
+    await page.keyboard.press("Escape")
+    await page.waitForTimeout(300)
 
     // Название схемы
     const header = await iconCenter(page, "Выдача наличных")
@@ -750,14 +777,28 @@ async function testClipboard(browser, baseUrl) {
     const accept = await iconCenter(first.page, "Принять карту")
     await first.page.mouse.click(accept.x, accept.y)
     await first.page.waitForTimeout(200)
-    await first.page.evaluate(() => document.body.dispatchEvent(new Event("copy", { bubbles: true, cancelable: true })))
-    const clipboard = await first.page.evaluate(() => {
-        const messages = window.__sent.filter((m) => m.type === "setClipboard")
-        return messages.length ? messages[messages.length - 1].clipboard : null
+    // Нажатия, дошедшие до window: там их забирает VS Code
+    await first.page.evaluate(() => {
+        window.__windowKeys = []
+        window.addEventListener("keydown", (evt) => window.__windowKeys.push(evt.code + (evt.ctrlKey ? "+ctrl" : "")))
     })
+    await first.page.keyboard.press("Control+KeyC")
+    await first.page.waitForTimeout(200)
+    const clipboards = () => first.page.evaluate(() => window.__sent.filter((m) => m.type === "setClipboard").map((m) => m.clipboard))
+    let copies = await clipboards()
+    const clipboard = copies.length ? copies[copies.length - 1] : null
     check(clipboard && clipboard.content.items.some((item) => item.content === "Принять карту"),
-        "копирование передаёт расширению иконку для других схем")
+        "Ctrl+C передаёт расширению иконку для других схем")
+    check(!(await first.page.evaluate(() => window.__windowKeys.includes("KeyC+ctrl"))), "Ctrl+C не доходит до VS Code")
     check((await sentEdits(first.page)).length === 0, "копирование файл не меняет")
+    // После копирования виджет показывает места вставки и снимает выделение: иконку выделить заново
+    await first.page.keyboard.press("Escape")
+    await first.page.waitForTimeout(200)
+    await first.page.mouse.click(accept.x, accept.y)
+    await first.page.waitForTimeout(200)
+    await first.page.evaluate(() => document.body.dispatchEvent(new Event("copy", { bubbles: true, cancelable: true })))
+    copies = await clipboards()
+    check(copies.length === 2, `событие copy (меню «Правка» VS Code) тоже копирует (${copies.length})`)
 
     // Вторая схема с HTML: вставленный текст выводится как текст и записывается обычным текстом
     const second = await openViewer(browser, baseUrl, "light", "ru", "paper", true)
@@ -768,8 +809,13 @@ async function testClipboard(browser, baseUrl) {
     await second.page.waitForTimeout(100)
     await second.page.evaluate(() => document.body.dispatchEvent(new Event("paste", { bubbles: true, cancelable: true })))
     await second.page.waitForTimeout(300)
+    check((await socketPoints(second.page)).length > 0, "событие paste (меню «Правка» VS Code) показывает места вставки")
+    await second.page.keyboard.press("Escape")
+    await second.page.waitForTimeout(300)
+    // Ctrl+V в русской раскладке: клавиша V даёт «м»
+    await pressKey(second.page, { key: "м", code: "KeyV", ctrlKey: true })
     const target = await iconCenter(second.page, "Карта прочитана?")
-    check(await clickSocketNear(second.page, { x: target.x, y: target.y + 40 }), "вставка показывает места вставки")
+    check(await clickSocketNear(second.page, { x: target.x, y: target.y + 40 }), "Ctrl+V показывает места вставки и в русской раскладке")
     const diagram = await lastEditedDiagram(second.page)
     const pasted = diagram && Object.keys(diagram.items).filter((id) => !(id in other.items))
     check(pasted && pasted.length === 1 && diagram.items[pasted[0]].content === "Принять карту",
