@@ -1,0 +1,120 @@
+{
+  "name": "Sensor polling",
+  "access": "write",
+  "params": "sensors\npolling period",
+  "description": "Polls the sensors in a loop with the given period.\nWrites readings to the measurement log and reports sensor errors to the operator.",
+  "items": {
+    "b0": {
+      "type": "branch",
+      "branchId": 0,
+      "content": "Setup",
+      "one": "a1"
+    },
+    "a1": {
+      "type": "action",
+      "content": "Open the measurement log",
+      "one": "in1"
+    },
+    "in1": {
+      "type": "simpleinput",
+      "content": "Sensor list\nfrom configuration",
+      "one": "cm1"
+    },
+    "cm1": {
+      "type": "comment",
+      "content": "An empty list is not an error:\npolling simply does not start",
+      "one": "q1"
+    },
+    "q1": {
+      "type": "question",
+      "flag1": 1,
+      "content": "Any sensors in the list?",
+      "one": "b1",
+      "two": "b2"
+    },
+    "b1": {
+      "type": "branch",
+      "branchId": 1,
+      "content": "Polling",
+      "one": "lb1"
+    },
+    "lb1": {
+      "type": "loopbegin",
+      "content": "For each sensor",
+      "one": "sh1"
+    },
+    "sh1": {
+      "type": "shelf",
+      "secondary": "controller → sensor",
+      "content": "Request a reading",
+      "one": "t1"
+    },
+    "t1": {
+      "type": "timer",
+      "content": "Answer within 2 s",
+      "one": "s1"
+    },
+    "s1": {
+      "type": "select",
+      "content": "Sensor answer",
+      "one": "c1"
+    },
+    "c1": {
+      "type": "case",
+      "content": "Reading",
+      "one": "i1",
+      "two": "c2"
+    },
+    "i1": {
+      "type": "insertion",
+      "content": "Record the reading\n(diagram \"Log entry\")",
+      "one": "le1"
+    },
+    "c2": {
+      "type": "case",
+      "content": "Error",
+      "one": "o1",
+      "two": "c3"
+    },
+    "o1": {
+      "type": "output",
+      "secondary": "to operator",
+      "content": "Alarm: sensor\nreported an error",
+      "one": "le1"
+    },
+    "c3": {
+      "type": "case",
+      "content": "No answer",
+      "one": "a2"
+    },
+    "a2": {
+      "type": "action",
+      "content": "Mark the sensor\nunavailable",
+      "one": "le1"
+    },
+    "le1": {
+      "type": "loopend",
+      "content": "Next sensor",
+      "one": "p1"
+    },
+    "p1": {
+      "type": "pause",
+      "content": "Pause: polling period",
+      "one": "b1"
+    },
+    "b2": {
+      "type": "branch",
+      "branchId": 2,
+      "content": "Exit",
+      "one": "a3"
+    },
+    "a3": {
+      "type": "action",
+      "content": "Close the measurement log",
+      "one": "end"
+    },
+    "end": {
+      "type": "end"
+    }
+  }
+}

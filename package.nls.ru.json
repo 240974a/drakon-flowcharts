@@ -1,0 +1,13 @@
+{
+  "displayName": "DRAKON Flowcharts",
+  "description": "Просмотр схем ДРАКОН из файлов .drakon (формат DrakonHub)",
+  "viewer.displayName": "Схема ДРАКОН",
+  "command.openAsText": "Открыть как текст",
+  "command.openDiagram": "Открыть как схему",
+  "configuration.title": "Схемы ДРАКОН",
+  "config.colorTheme": "Цветовая тема схем ДРАКОН. Её можно выбрать и на панели инструментов схемы.",
+  "config.colorTheme.semantic": "Иконки окрашены по роли: вопросы и выбор — жёлтым, циклы — фиолетовым, вставки — зелёным, полки, ввод и вывод — голубым, иконки времени — розовым, каркас (заголовок, конец, ветки) — серо-синим. Светлый или тёмный вариант — по теме VS Code.",
+  "config.colorTheme.vscode": "Одноцветная схема в цветах темы VS Code.",
+  "config.colorTheme.paper": "Чёрные линии и текст на белом фоне, как на бумаге, при любой теме VS Code.",
+  "config.colorTheme.classic": "Цвета DrakonWidget по умолчанию: голубой фон, белые иконки."
+}

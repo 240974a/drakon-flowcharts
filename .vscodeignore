@@ -1,0 +1,17 @@
+# В пакет расширения попадают только src/, webview/, shared/, vendor/, иконка и README.md.
+# Снимки из описания в пакет не входят: страница расширения в VS Code показывает картинки только
+# по адресам https, а не из файлов пакета. README.ru.md и DEVELOPMENT.md читают в репозитории
+test-page/**
+samples/**
+test/**
+node_modules/**
+serve.sh
+*.vsix
+.gitignore
+.vscode/**
+.vscode-test/**
+vendor/drakonwidget/mousetrap.min.js
+media/*.svg
+media/screenshot-*.png
+README.ru.md
+DEVELOPMENT.md

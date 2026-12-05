@@ -1,0 +1,13 @@
+{
+  "displayName": "DRAKON Flowcharts",
+  "description": "View DRAKON flowcharts stored in .drakon files (DrakonHub format)",
+  "viewer.displayName": "DRAKON flowchart",
+  "command.openAsText": "Open as Text",
+  "command.openDiagram": "Open as Flowchart",
+  "configuration.title": "DRAKON Flowcharts",
+  "config.colorTheme": "Color theme of DRAKON flowcharts. It can also be chosen on the flowchart toolbar.",
+  "config.colorTheme.semantic": "Icons are colored by their role: questions and choices yellow, loops violet, insertions green, shelves and input/output blue, time icons pink, the skeleton (title, end, branches) gray-blue. Light or dark variant follows the VS Code theme.",
+  "config.colorTheme.vscode": "Single-color flowchart in the colors of the VS Code theme.",
+  "config.colorTheme.paper": "Black lines and text on a white background, as on paper, regardless of the VS Code theme.",
+  "config.colorTheme.classic": "DrakonWidget default colors: light blue background, white icons."
+}

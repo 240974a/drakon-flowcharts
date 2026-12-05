@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>DrakonWidget: проверка файлов .drakon</title>
+    <link rel="icon" type="image/png" href="../vendor/drakonwidget/images/favicon.png" />
+    <link rel="stylesheet" href="../shared/drakon-host.css" />
+    <link rel="stylesheet" href="app.css" />
+</head>
+
+<body>
+    <div id="top-bar">
+        <label class="button" title="Открыть файл .drakon с диска. Файл можно и перетащить на страницу">
+            Открыть…<input id="file-input" type="file" accept=".drakon,.json,application/json" hidden />
+        </label>
+        <button id="save-button" title="Скачать диаграмму в формате .drakon">Сохранить</button>
+        <span class="separator"></span>
+        <button id="undo-button" title="Отменить (Ctrl+Z)">Отменить</button>
+        <button id="redo-button" title="Повторить (Ctrl+Y)">Повторить</button>
+        <span class="separator"></span>
+        <label>Масштаб
+            <select id="zoom-select">
+                <option value="5000">50%</option>
+                <option value="7500">75%</option>
+                <option value="10000" selected>100%</option>
+                <option value="12500">125%</option>
+                <option value="15000">150%</option>
+                <option value="20000">200%</option>
+            </select>
+        </label>
+        <label>Режим
+            <select id="mode-select">
+                <option value="write">правка</option>
+                <option value="read">только чтение</option>
+            </select>
+        </label>
+        <label>Тема
+            <select id="theme-select"></select>
+        </label>
+        <span class="separator"></span>
+        <button id="panel-button" title="Показать или скрыть журнал правок и JSON">Журнал правок</button>
+        <span id="file-status"></span>
+    </div>
+
+    <div id="main">
+        <div id="left-toolbar"></div>
+        <div id="editor-area"></div>
+        <div id="side-panel">
+            <div class="panel-header">
+                <span>Правки от виджета (<code>pushEdit</code>)</span>
+                <button id="clear-log-button" class="small">Очистить</button>
+            </div>
+            <pre id="edit-log"></pre>
+            <div class="panel-header">
+                <span>Текущий JSON</span>
+                <button id="copy-json-button" class="small">Копировать</button>
+            </div>
+            <pre id="json-view"></pre>
+        </div>
+    </div>
+
+    <div id="drop-hint">Отпустите файл .drakon, чтобы открыть его</div>
+
+    <!-- Корни всплывающих окон simplewidgets: поле ввода текста, меню, сообщения -->
+    <div id="snack-root"></div>
+    <div id="question-root"></div>
+    <div id="popup-root"></div>
+
+    <script src="../vendor/drakonwidget/drakonwidget.js"></script>
+    <script src="../vendor/drakonwidget/mousetrap.min.js"></script>
+    <script src="../vendor/drakonwidget/simplewidgets.js"></script>
+    <script src="../shared/drakon-common.js"></script>
+    <script src="app.js"></script>
+</body>
+
+</html>

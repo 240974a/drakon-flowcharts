@@ -1,0 +1,120 @@
+{
+  "name": "Опрос датчиков",
+  "access": "write",
+  "params": "датчики\nпериод опроса",
+  "description": "Опрашивает датчики по кругу с заданным периодом.\nПоказания пишет в журнал измерений, об ошибках датчиков сообщает оператору.",
+  "items": {
+    "b0": {
+      "type": "branch",
+      "branchId": 0,
+      "content": "Подготовка",
+      "one": "a1"
+    },
+    "a1": {
+      "type": "action",
+      "content": "Открыть журнал измерений",
+      "one": "in1"
+    },
+    "in1": {
+      "type": "simpleinput",
+      "content": "Список датчиков\nиз конфигурации",
+      "one": "cm1"
+    },
+    "cm1": {
+      "type": "comment",
+      "content": "Пустой список — не ошибка:\nопрос просто не начинается",
+      "one": "q1"
+    },
+    "q1": {
+      "type": "question",
+      "flag1": 1,
+      "content": "В списке есть датчики?",
+      "one": "b1",
+      "two": "b2"
+    },
+    "b1": {
+      "type": "branch",
+      "branchId": 1,
+      "content": "Опрос",
+      "one": "lb1"
+    },
+    "lb1": {
+      "type": "loopbegin",
+      "content": "Для каждого датчика",
+      "one": "sh1"
+    },
+    "sh1": {
+      "type": "shelf",
+      "secondary": "контроллер → датчик",
+      "content": "Запрос показаний",
+      "one": "t1"
+    },
+    "t1": {
+      "type": "timer",
+      "content": "Ответ — до 2 с",
+      "one": "s1"
+    },
+    "s1": {
+      "type": "select",
+      "content": "Ответ датчика",
+      "one": "c1"
+    },
+    "c1": {
+      "type": "case",
+      "content": "Показания",
+      "one": "i1",
+      "two": "c2"
+    },
+    "i1": {
+      "type": "insertion",
+      "content": "Записать показания\n(схема «Запись в журнал»)",
+      "one": "le1"
+    },
+    "c2": {
+      "type": "case",
+      "content": "Ошибка",
+      "one": "o1",
+      "two": "c3"
+    },
+    "o1": {
+      "type": "output",
+      "secondary": "оператору",
+      "content": "Тревога: датчик\nсообщил об ошибке",
+      "one": "le1"
+    },
+    "c3": {
+      "type": "case",
+      "content": "Нет ответа",
+      "one": "a2"
+    },
+    "a2": {
+      "type": "action",
+      "content": "Пометить датчик\nнедоступным",
+      "one": "le1"
+    },
+    "le1": {
+      "type": "loopend",
+      "content": "Следующий датчик",
+      "one": "p1"
+    },
+    "p1": {
+      "type": "pause",
+      "content": "Пауза: период опроса",
+      "one": "b1"
+    },
+    "b2": {
+      "type": "branch",
+      "branchId": 2,
+      "content": "Выход",
+      "one": "a3"
+    },
+    "a3": {
+      "type": "action",
+      "content": "Закрыть журнал измерений",
+      "one": "end"
+    },
+    "end": {
+      "type": "end"
+    }
+  }
+}

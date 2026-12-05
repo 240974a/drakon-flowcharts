@@ -1,0 +1,230 @@
+{
+  "name": "ATM cash withdrawal",
+  "access": "write",
+  "params": "customer card",
+  "description": "The ATM takes the card, checks the PIN, dispenses the requested amount and returns the card.\nAfter three wrong PINs in a row the card stays in the ATM.",
+  "items": {
+    "b1": {
+      "type": "branch",
+      "branchId": 1,
+      "content": "Take card",
+      "one": "a1"
+    },
+    "a1": {
+      "type": "action",
+      "content": "Take the card",
+      "hint": "The card reader pulls the card in and reads the chip, or the magnetic stripe if there is no chip.",
+      "one": "q1"
+    },
+    "q1": {
+      "type": "question",
+      "flag1": 1,
+      "content": "Card read?",
+      "hint": "No if the card is damaged or inserted the wrong way round.",
+      "one": "a2",
+      "two": "o1"
+    },
+    "a2": {
+      "type": "action",
+      "content": "PIN attempts left: 3",
+      "one": "b2"
+    },
+    "o1": {
+      "type": "output",
+      "secondary": "to screen",
+      "content": "\"Cannot read the card\"",
+      "one": "b5"
+    },
+    "b2": {
+      "type": "branch",
+      "branchId": 2,
+      "content": "PIN",
+      "one": "in1"
+    },
+    "in1": {
+      "type": "simpleinput",
+      "content": "PIN from customer",
+      "hint": "The screen shows asterisks instead of digits. The PIN pad encrypts the PIN itself, so it never travels in plain text.",
+      "one": "sh1"
+    },
+    "sh1": {
+      "type": "shelf",
+      "secondary": "ATM → bank",
+      "content": "Verify PIN",
+      "hint": "The request goes to the processing centre of the bank that issued the card. The answer usually comes within 1–2 seconds.",
+      "one": "q2"
+    },
+    "q2": {
+      "type": "question",
+      "flag1": 1,
+      "content": "PIN correct?",
+      "one": "b3",
+      "two": "a3"
+    },
+    "a3": {
+      "type": "action",
+      "content": "One attempt fewer",
+      "one": "q3"
+    },
+    "q3": {
+      "type": "question",
+      "flag1": 1,
+      "content": "Attempts left?",
+      "one": "o2",
+      "two": "cm1"
+    },
+    "o2": {
+      "type": "output",
+      "secondary": "to screen",
+      "content": "\"Wrong PIN,\nattempts left: N\"",
+      "one": "b2"
+    },
+    "cm1": {
+      "type": "comment",
+      "content": "Three errors in a row:\nthe card may be\nin the wrong hands",
+      "one": "a4"
+    },
+    "a4": {
+      "type": "action",
+      "content": "Retain the card",
+      "hint": "The card drops into a separate bin inside the ATM. The owner collects it at a bank branch.",
+      "one": "b6"
+    },
+    "b3": {
+      "type": "branch",
+      "branchId": 3,
+      "content": "Amount",
+      "one": "in2"
+    },
+    "in2": {
+      "type": "simpleinput",
+      "content": "Amount from customer",
+      "hint": "The customer picks a preset amount on the screen or types their own on the keypad.",
+      "one": "q4"
+    },
+    "q4": {
+      "type": "question",
+      "flag1": 1,
+      "content": "Multiple of 10?",
+      "one": "q5",
+      "two": "o3"
+    },
+    "o3": {
+      "type": "output",
+      "secondary": "to screen",
+      "content": "\"The amount must be\na multiple of 10\"",
+      "one": "b3"
+    },
+    "q5": {
+      "type": "question",
+      "flag1": 1,
+      "content": "Enough notes\nin the cassettes?",
+      "hint": "The ATM knows how many notes of each denomination are left in every cassette.",
+      "one": "b4",
+      "two": "o4"
+    },
+    "o4": {
+      "type": "output",
+      "secondary": "to screen",
+      "content": "\"Choose a smaller\namount\"",
+      "one": "b3"
+    },
+    "b4": {
+      "type": "branch",
+      "branchId": 4,
+      "content": "Dispense",
+      "one": "sh2"
+    },
+    "sh2": {
+      "type": "shelf",
+      "secondary": "ATM → bank",
+      "content": "Debit the account",
+      "one": "q6"
+    },
+    "q6": {
+      "type": "question",
+      "flag1": 1,
+      "content": "Bank approved?",
+      "one": "i1",
+      "two": "o5"
+    },
+    "o5": {
+      "type": "output",
+      "secondary": "to screen",
+      "content": "\"Insufficient funds\"",
+      "one": "b5"
+    },
+    "i1": {
+      "type": "insertion",
+      "content": "Count and dispense notes\n(diagram \"Dispenser\")",
+      "hint": "An insertion calls another diagram. How the dispenser picks denominations and checks the bundle is described separately.",
+      "one": "t1"
+    },
+    "t1": {
+      "type": "timer",
+      "content": "Wait for customer: up to 30 s",
+      "one": "q7"
+    },
+    "q7": {
+      "type": "question",
+      "flag1": 1,
+      "content": "Notes taken?",
+      "one": "a6",
+      "two": "a5"
+    },
+    "a5": {
+      "type": "action",
+      "content": "Retract the notes,\ncancel the debit",
+      "hint": "Forgotten notes go to the reject cassette and the bank receives a reversal: the money returns to the account.",
+      "one": "a6"
+    },
+    "a6": {
+      "type": "action",
+      "content": "Print the receipt",
+      "one": "b5"
+    },
+    "b5": {
+      "type": "branch",
+      "branchId": 5,
+      "content": "Return card",
+      "one": "a7"
+    },
+    "a7": {
+      "type": "action",
+      "content": "Return the card",
+      "one": "t2"
+    },
+    "t2": {
+      "type": "timer",
+      "content": "Wait for customer: up to 30 s",
+      "one": "q8"
+    },
+    "q8": {
+      "type": "question",
+      "flag1": 1,
+      "content": "Card taken?",
+      "one": "b6",
+      "two": "a8"
+    },
+    "a8": {
+      "type": "action",
+      "content": "Pull the card\nback in",
+      "hint": "The ATM keeps a forgotten card inside so that the next customer cannot take it.",
+      "one": "b6"
+    },
+    "b6": {
+      "type": "branch",
+      "branchId": 6,
+      "content": "Finish",
+      "one": "a9"
+    },
+    "a9": {
+      "type": "action",
+      "content": "Show the screen\n\"Insert your card\"",
+      "one": "end"
+    },
+    "end": {
+      "type": "end"
+    }
+  }
+}

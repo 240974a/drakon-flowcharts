@@ -1,0 +1,28 @@
+/* Стили, которые DrakonWidget ожидает от страницы.
+   Каждую строку текста иконки виджет кладёт в отдельный <p> внутри .drakon-icon-content и
+   измеряет высоту блока по DOM. Пример автора подключает полный сброс стилей; без сброса у
+   абзацев остаются отступы браузера (1em сверху и снизу), и многострочные иконки получаются
+   с пустыми промежутками между строками. */
+.drakon-icon-content p,
+.drakon-icon-content ul,
+.drakon-icon-content ol,
+.drakon-icon-content li,
+.drakon-icon-content h1,
+.drakon-icon-content h2,
+.drakon-icon-content h3,
+.drakon-icon-content h4,
+.drakon-icon-content h5,
+.drakon-icon-content h6,
+.drakon-icon-content pre,
+.drakon-icon-content blockquote {
+    margin: 0;
+    padding: 0;
+}
+
+.drakon-icon-content em {
+    font-style: italic;
+}
+
+.drakon-icon-content strong {
+    font-weight: bold;
+}

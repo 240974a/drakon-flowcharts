@@ -1,0 +1,119 @@
+# DRAKON Flowcharts
+
+View DRAKON flowcharts right in VS Code. Open a `.drakon` file (the DrakonHub format) and it shows up
+as a diagram; edit the JSON text next to it and the diagram redraws as you type.
+
+[Описание на русском](README.ru.md)
+
+![An ATM cash withdrawal algorithm as a DRAKON diagram in VS Code](media/screenshot-light-en.png)
+
+## Why DRAKON
+
+DRAKON is a visual language for algorithms. It was developed in the Soviet space programme (Buran)
+to make algorithms clear to engineers, not only to programmers. DRAKON keeps the boxes of a
+flowchart but adds strict layout rules, so every diagram is read the same way:
+
+- **Lines never cross.**
+- **Branches instead of arrows that jump.** A long algorithm is split into named branches (columns)
+  read left to right. A branch ends with an address: the name of the branch to go to next.
+- **A retry is just an address.** In the ATM example above, a wrong PIN leads to the address "PIN"
+  at the bottom of the column. A classic flowchart draws the same retry as an arrow going back up
+  across the diagram, and every new retry adds one more such arrow.
+- **The main path goes straight down.** "Yes" continues down and exceptions turn right, so the
+  normal course of events forms one vertical line.
+
+Open `samples/en/atm-withdrawal.drakon` from the repository to see it for yourself: six branches,
+three ways back to an earlier step and not a single crossing.
+
+## Features
+
+- `.drakon` files open as a diagram by default. The diagram is read-only for now: double-click an
+  icon to see its full text, click the link mark of an action to open the link.
+- The diagram follows the file: edits in the text editor, `git checkout` and changes on disk redraw
+  it immediately.
+- Four color themes, chosen on the diagram toolbar or with the `drakonFlowcharts.colorTheme` setting:
+  - **By meaning** (default): icons are colored by their role in the algorithm, in a light or a dark
+    variant to match VS Code;
+  - **VS Code colors**: a single-color diagram in the colors of your VS Code theme, including high
+    contrast themes;
+  - **Black and white**: black on white, as on paper;
+  - **Classic**: the default DrakonWidget colors.
+- Tooltips: the diagram description over the title, and your own notes over any icon (see below).
+- Drag the diagram with the left mouse button, scroll with the wheel (`Shift` + wheel scrolls
+  horizontally), zoom with the `−`, `100%`, `+` buttons or `Ctrl` + wheel.
+- The `{ }` button and the **DRAKON: Open as Text** command open the file as JSON text; the editor
+  title button or **DRAKON: Open as Flowchart** switches back. Put both side by side to edit the text
+  and watch the diagram:
+
+  ![A DRAKON diagram and its JSON text side by side](media/screenshot-split-en.png)
+
+- English and Russian interface, following the VS Code display language.
+
+## The "By meaning" theme
+
+The shape of an icon already tells its type. The color repeats it, so the places where the algorithm
+branches, repeats, waits or calls another diagram stand out across the whole diagram.
+
+| Icons | Color | Meaning |
+|---|---|---|
+| title, end, branch, address | gray-blue | skeleton: start, end, branch boundaries |
+| action, parameters | no fill | the bulk of the diagram; everything else stands out against it |
+| question, choice, case | yellow | the algorithm branches |
+| loop start and end | violet | repetition |
+| insertion | green | a call to another diagram |
+| shelf, input, output | blue | exchange with other participants |
+| timer, pause, duration, process | pink | time and parallel processes |
+| comment | pale gray, muted text | an explanation, not a step |
+
+The palette has no red–green pair, so the colors stay distinguishable with color vision
+deficiencies. Text contrast is at least 7:1 (WCAG AAA), muted comment text at least 4.5:1.
+
+![A DRAKON diagram with a dark VS Code theme](media/screenshot-dark-en.png)
+
+## Tooltips: `description` and `hint`
+
+Hover over the title to see the diagram's `description`. Hover over any other icon to see its `hint`,
+a field this extension adds to the format:
+
+```json
+"a1": {
+  "type": "action",
+  "content": "Take the card",
+  "hint": "The card reader pulls the card in and reads the chip.",
+  "one": "q1"
+}
+```
+
+Keep the icon text short and put the details into `hint`. DrakonWidget and DrakonHub do not show
+this field, but DrakonHub keeps it when you import the file and edit the icon there.
+
+## The file format
+
+A `.drakon` file is JSON: the diagram name, optional `params` and `description`, and the `items`
+object with icons by id. There are no coordinates: the layout is computed by
+[DrakonWidget](https://github.com/stepan-mitkin/drakonwidget), so a change of one icon is a change of
+a few lines in `git diff`. Files exported from [DrakonHub](https://drakonhub.com) open as they are.
+
+Known limitation: DrakonHub stores icon text edited in its editor as HTML (`<p>…</p>`), and this
+extension shows such text with the tags.
+
+## Settings
+
+| Setting | Values | Default |
+|---|---|---|
+| `drakonFlowcharts.colorTheme` | `semantic` (By meaning), `vscode` (VS Code colors), `paper` (Black and white), `classic` | `semantic` |
+
+## Roadmap
+
+Editing diagrams in VS Code, the way DrakonHub does it: inserting and moving icons, editing text,
+undo and redo, with every change written back to the `.drakon` file.
+
+## Credits
+
+- The DRAKON language was created by Vladimir Parondzhanov.
+- The diagrams are laid out and drawn by [DrakonWidget](https://github.com/stepan-mitkin/drakonwidget)
+  by Stepan Mitkin, released into the public domain (Unlicense).
+
+## License
+
+[MIT](LICENSE). Building and testing the extension: [DEVELOPMENT.md](DEVELOPMENT.md) (in Russian).

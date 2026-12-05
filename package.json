@@ -1,0 +1,122 @@
+{
+  "name": "drakon-flowcharts",
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "version": "0.2.0",
+  "publisher": "g-iot",
+  "icon": "media/icon.png",
+  "private": false,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/240974a/drakon-flowcharts.git"
+  },
+  "homepage": "https://github.com/240974a/drakon-flowcharts#readme",
+  "bugs": {
+    "url": "https://github.com/240974a/drakon-flowcharts/issues"
+  },
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Visualization"
+  ],
+  "keywords": [
+    "drakon",
+    "flowchart",
+    "drakonhub"
+  ],
+  "main": "./src/extension.js",
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "drakonFlowcharts.viewer",
+        "displayName": "%viewer.displayName%",
+        "selector": [
+          {
+            "filenamePattern": "*.drakon"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
+    "languages": [
+      {
+        "id": "json",
+        "extensions": [
+          ".drakon"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "command": "drakonFlowcharts.openAsText",
+        "title": "%command.openAsText%",
+        "category": "DRAKON",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "drakonFlowcharts.openDiagram",
+        "title": "%command.openDiagram%",
+        "category": "DRAKON",
+        "icon": "$(type-hierarchy)"
+      }
+    ],
+    "configuration": {
+      "title": "%configuration.title%",
+      "properties": {
+        "drakonFlowcharts.colorTheme": {
+          "type": "string",
+          "enum": [
+            "semantic",
+            "vscode",
+            "paper",
+            "classic"
+          ],
+          "default": "semantic",
+          "description": "%config.colorTheme%",
+          "enumDescriptions": [
+            "%config.colorTheme.semantic%",
+            "%config.colorTheme.vscode%",
+            "%config.colorTheme.paper%",
+            "%config.colorTheme.classic%"
+          ]
+        }
+      }
+    },
+    "menus": {
+      "editor/title": [
+        {
+          "command": "drakonFlowcharts.openAsText",
+          "when": "activeCustomEditorId == drakonFlowcharts.viewer",
+          "group": "navigation"
+        },
+        {
+          "command": "drakonFlowcharts.openDiagram",
+          "when": "resourceExtname == .drakon && !activeCustomEditorId",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "drakonFlowcharts.openAsText",
+          "when": "activeCustomEditorId == drakonFlowcharts.viewer"
+        },
+        {
+          "command": "drakonFlowcharts.openDiagram",
+          "when": "resourceExtname == .drakon && !activeCustomEditorId"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node test/run-tests.js",
+    "test:vscode": "node test/vscode/run.js",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^3.2.0",
+    "playwright-core": "^1.49.0"
+  }
+}

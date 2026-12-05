@@ -1,0 +1,157 @@
+*,
+*:before,
+*:after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow: hidden;
+    font: 14px/1.4 system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+    color: #222;
+}
+
+#top-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 8px;
+    background: #f3f3f3;
+    border-bottom: 1px solid #ccc;
+    white-space: nowrap;
+}
+
+#top-bar button,
+#top-bar .button {
+    display: inline-block;
+    padding: 4px 10px;
+    border: 1px solid #aaa;
+    border-radius: 4px;
+    background: white;
+    cursor: pointer;
+    font: inherit;
+}
+
+#top-bar button:hover,
+#top-bar .button:hover {
+    background: #e8f0fe;
+}
+
+#top-bar button.active {
+    background: #d2e3fc;
+}
+
+#top-bar select {
+    font: inherit;
+    margin-left: 4px;
+}
+
+.separator {
+    width: 1px;
+    height: 24px;
+    background: #ccc;
+    margin: 0 4px;
+}
+
+#file-status {
+    margin-left: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #555;
+}
+
+#file-status.dirty::after {
+    content: " — изменён";
+    color: #b3261e;
+}
+
+#main {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 44px;
+    bottom: 0;
+    display: flex;
+}
+
+#left-toolbar {
+    width: 44px;
+    flex: none;
+    overflow-y: auto;
+    padding: 6px 4px;
+    background: #f3f3f3;
+    border-right: 1px solid #ccc;
+    text-align: center;
+}
+
+#left-toolbar::-webkit-scrollbar {
+    width: 0;
+}
+
+#editor-area {
+    flex: 1 1 auto;
+    position: relative;
+    overflow: hidden;
+}
+
+#side-panel {
+    width: 420px;
+    flex: none;
+    display: none;
+    flex-direction: column;
+    border-left: 1px solid #ccc;
+    background: #fafafa;
+}
+
+#side-panel.visible {
+    display: flex;
+}
+
+.panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px;
+    background: #eee;
+    border-bottom: 1px solid #ddd;
+    font-weight: 600;
+}
+
+button.small {
+    font: 12px system-ui, sans-serif;
+    padding: 2px 8px;
+}
+
+#side-panel pre {
+    flex: 1 1 50%;
+    margin: 0;
+    padding: 6px 8px;
+    overflow: auto;
+    font: 12px/1.35 ui-monospace, "Cascadia Code", Consolas, monospace;
+    white-space: pre;
+}
+
+#drop-hint {
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    color: white;
+    background: rgba(30, 60, 120, 0.6);
+    pointer-events: none;
+}
+
+#drop-hint.visible {
+    display: flex;
+}

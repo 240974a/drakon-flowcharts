@@ -1,0 +1,110 @@
+/* VS Code задаёт веб-панели отступы body по умолчанию; схема занимает всю панель */
+html,
+body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow: hidden;
+    background: var(--vscode-editor-background);
+    color: var(--vscode-editor-foreground);
+    font-family: var(--vscode-font-family);
+    font-size: var(--vscode-font-size);
+}
+
+#editor-area {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+}
+
+/* Пока схему тащат, указатель — «сжатая рука»; виджет задаёт указатель свойством style
+   холста, поэтому нужен !important */
+#editor-area.panning,
+#editor-area.panning * {
+    cursor: grabbing !important;
+}
+
+#toolbar {
+    position: absolute;
+    top: 8px;
+    right: 20px;
+    z-index: 10;
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--vscode-widget-border, transparent);
+    border-radius: 4px;
+    background: var(--vscode-editorWidget-background);
+    box-shadow: 0 0 6px var(--vscode-widget-shadow, transparent);
+}
+
+#toolbar[hidden],
+#message[hidden] {
+    display: none;
+}
+
+#toolbar button,
+#message button {
+    min-width: 28px;
+    height: 24px;
+    padding: 0 6px;
+    border: none;
+    border-radius: 2px;
+    color: var(--vscode-foreground);
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+}
+
+#toolbar button:hover {
+    background: var(--vscode-toolbar-hoverBackground);
+}
+
+#toolbar button:focus-visible,
+#message button:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: -1px;
+}
+
+#zoom-reset-button {
+    min-width: 52px;
+}
+
+#color-theme-select {
+    height: 24px;
+    margin-right: 4px;
+    padding: 0 4px;
+    border: 1px solid var(--vscode-dropdown-border, transparent);
+    border-radius: 2px;
+    color: var(--vscode-dropdown-foreground);
+    background: var(--vscode-dropdown-background);
+    font: inherit;
+    cursor: pointer;
+}
+
+#color-theme-select:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: -1px;
+}
+
+#message {
+    position: absolute;
+    inset: 0;
+    padding: 24px;
+}
+
+#message-text {
+    margin: 0 0 12px 0;
+    color: var(--vscode-errorForeground);
+    white-space: pre-wrap;
+}
+
+#message button {
+    color: var(--vscode-button-foreground);
+    background: var(--vscode-button-background);
+    padding: 0 12px;
+}
+
+#message button:hover {
+    background: var(--vscode-button-hoverBackground);
+}

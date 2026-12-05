@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Иконка расширения: схема ДРАКОН в цветах палитры «По смыслу» — заголовок, вопрос,
+       действие, вставка на правой ветке, конец. PNG для пакета: media/icon.png -->
+  <rect x="0" y="0" width="128" height="128" rx="24" fill="#1f2a37"/>
+  <g fill="none" stroke="#a0a8b4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M46 30 V100"/>
+    <path d="M78 52 H98 V100 H46"/>
+  </g>
+  <rect x="18" y="12" width="56" height="20" rx="10" fill="#dfe6f0" stroke="#8fa3c2" stroke-width="2"/>
+  <path d="M14 52 L23 41 H69 L78 52 L69 63 H23 Z" fill="#ffd76a" stroke="#b7860b" stroke-width="2" stroke-linejoin="round"/>
+  <rect x="22" y="72" width="48" height="16" fill="#ffffff" stroke="#8b95a5" stroke-width="2"/>
+  <rect x="86" y="68" width="24" height="20" fill="#7ee0c0" stroke="#23856a" stroke-width="2"/>
+  <path d="M90 68 V88 M106 68 V88" stroke="#23856a" stroke-width="2"/>
+  <rect x="18" y="98" width="56" height="18" rx="9" fill="#dfe6f0" stroke="#8fa3c2" stroke-width="2"/>
+</svg>
