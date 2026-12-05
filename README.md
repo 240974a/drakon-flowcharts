@@ -136,7 +136,8 @@ tags are kept, without attributes, so a file cannot run scripts or restyle the e
 A browser extension from the same repository shows `.drakon` files as diagrams in Chromium-based
 browsers: Opera, Yandex Browser, Chrome, Edge. It shows diagrams for viewing only.
 
-- A link to a raw `.drakon` file opens as a diagram. The `{ }` button shows the file text,
+- A raw `.drakon` file (the **Raw** button on GitHub or Gitea) opens as a diagram on the extension
+  page; **Back** returns to the page you came from. The `{ }` button shows the file text,
   **Flowchart** brings the diagram back.
 - The extension button on the browser toolbar opens a page where you pick a `.drakon` file or drop
   it.
@@ -158,7 +159,7 @@ Until the extension appears in the Opera add-ons catalog, install it from the re
 ## Roadmap
 
 - A rich text editor for icon text, as in DrakonHub: bold, italics and lists without writing HTML.
-- In the browser: `.drakon` files shown as diagrams in the Gitea web interface.
+- A renderer for Gitea: `.drakon` files shown as diagrams on the file page in any browser.
 
 ## Credits
 

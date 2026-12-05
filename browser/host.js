@@ -8,24 +8,30 @@
 // - цветовая тема схемы (data-color-theme) — выбор на панели инструментов, общий для всех
 //   страниц просмотра (localStorage расширения).
 //
-// Страница работает в двух видах:
-// - во фрейме на странице файла .drakon (browser/content.js): текст файла присылает
-//   сценарий страницы сообщением document, кнопка «{ }» возвращает текст файла;
-// - во вкладке (кнопка расширения): файл выбирают кнопкой или перетаскивают на страницу.
+// Текст файла страница получает одним из двух способов:
+// - во вкладке по адресу viewer.html?src=<адрес файла>#<ключ>: на неё переходит страница файла
+//   как есть (browser/content.js), текст лежит в chrome.storage.session под ключом. Если ключа там
+//   нет (браузер перезапущен), вкладка снова открывает файл по адресу http или https, и сценарий
+//   страницы файла сохраняет текст заново. Кнопка «{ }» открывает файл с #drakon-text;
+// - во вкладке без адреса файла (кнопка расширения): файл выбирают кнопкой или перетаскивают на
+//   страницу.
 //
 // Схема показывается без правки: data-editable="false".
 (function () {
     "use strict"
 
-    var protocol = "drakon-flowcharts"
     var colorThemeKey = "drakonFlowcharts.colorTheme"
+    var textHash = "#drakon-text"
     var body = document.body
-    var embedded = window.top !== window
     var language = chrome.i18n.getUILanguage() || "en"
     var darkScheme = window.matchMedia("(prefers-color-scheme: dark)")
     var viewerState
-    var documentUrl = ""
-    var documentText = null
+    var viewerReady = false
+    // Файл для веб-панели до её сообщения ready
+    var pending = null
+    var current = { text: null, url: "" }
+    var params = new URLSearchParams(location.search)
+    var sourceUrl = fileUrl(params.get("src"))
     var elements = {}
 
     document.documentElement.lang = language
@@ -44,16 +50,10 @@
     }
 
     // Веб-панель принимает сообщения только от этой страницы: обработчик зарегистрирован раньше
-    // обработчика веб-панели и останавливает остальные сообщения. Текст файла от страницы файла
-    // приходит сообщением document и передаётся веб-панели сообщением update
+    // обработчика веб-панели и останавливает остальные сообщения
     window.addEventListener("message", function (evt) {
-        if (evt.source === window) {
-            return
-        }
-        evt.stopImmediatePropagation()
-        var data = evt.data
-        if (embedded && evt.source === window.parent && data && data.source === protocol && data.type === "document") {
-            showDocument(String(data.text), String(data.fileName || ""), String(data.url || ""))
+        if (evt.source !== window) {
+            evt.stopImmediatePropagation()
         }
     })
 
@@ -64,23 +64,26 @@
         }
     })
 
-    if (!embedded) {
-        initTab()
+    initTab()
+    if (sourceUrl) {
+        loadStored(decodeURIComponent(location.hash.slice(1)))
     }
 
     function onViewerMessage(message) {
         switch (message && message.type) {
             case "ready":
-                if (embedded) {
-                    window.parent.postMessage({ source: protocol, type: "ready" }, "*")
+                viewerReady = true
+                if (pending) {
+                    window.postMessage(pending, "*")
+                    pending = null
                 }
                 break
             case "openLink":
                 openLink(String(message.link || ""))
                 break
             case "openAsText":
-                if (embedded) {
-                    window.parent.postMessage({ source: protocol, type: "showText" }, "*")
+                if (sourceUrl) {
+                    openUrl(sourceUrl + textHash, false)
                 } else {
                     showSource(true)
                 }
@@ -92,12 +95,33 @@
     }
 
     function showDocument(text, fileName, url) {
-        documentText = text
-        documentUrl = url
+        current = { text: text, url: url }
         if (fileName) {
             document.title = fileName
         }
-        window.postMessage({ type: "update", text: text, fileName: fileName }, "*")
+        var update = { type: "update", text: text, fileName: fileName }
+        if (viewerReady) {
+            window.postMessage(update, "*")
+        } else {
+            pending = update
+        }
+    }
+
+    // Текст файла, сохранённый сценарием страницы файла
+    function loadStored(key) {
+        chrome.storage.session.get(key).then(function (items) {
+            var entry = key ? items[key] : undefined
+            if (entry && typeof entry.text === "string") {
+                showDocument(entry.text, entry.fileName || "", sourceUrl)
+            } else if (/^https?:/.test(sourceUrl)) {
+                location.replace(sourceUrl)
+            } else {
+                elements.start.hidden = false
+            }
+        }, function (ex) {
+            console.warn("Stored file not read: " + ex.message)
+            elements.start.hidden = false
+        })
     }
 
     function applyScheme() {
@@ -121,6 +145,19 @@
         }
     }
 
+    // Адрес файла из параметра src: только http, https и file
+    function fileUrl(value) {
+        if (!value) {
+            return null
+        }
+        try {
+            var url = new URL(value)
+            return /^(https?|file):$/.test(url.protocol) ? url.href.split("#")[0] : null
+        } catch (ex) {
+            return null
+        }
+    }
+
     // Ссылка действия: адрес http, https, mailto или file; относительная ссылка — от адреса файла
     function openLink(link) {
         var trimmed = link.trim()
@@ -129,14 +166,28 @@
         }
         var url
         try {
-            url = new URL(trimmed, documentUrl || undefined)
+            url = new URL(trimmed, current.url || undefined)
         } catch (ex) {
             return
         }
         if (url.protocol === "mailto:") {
             window.open(url.href, "_blank", "noopener")
         } else if (/^(https?|file):$/.test(url.protocol)) {
-            chrome.tabs.create({ url: url.href })
+            openUrl(url.href, true)
+        }
+    }
+
+    // Адреса file страница расширения открывает через chrome.tabs: переход по ним из страницы
+    // браузер не разрешает
+    function openUrl(url, newTab) {
+        if (newTab) {
+            chrome.tabs.create({ url: url })
+        } else if (/^file:/.test(url)) {
+            chrome.tabs.getCurrent(function (tab) {
+                chrome.tabs.update(tab.id, { url: url })
+            })
+        } else {
+            location.href = url
         }
     }
 
@@ -163,6 +214,8 @@
         elements.startButton.addEventListener("click", chooseFile)
         elements.start.appendChild(elements.prompt)
         elements.start.appendChild(elements.startButton)
+        // Пока читается сохранённый текст файла, приглашения нет
+        elements.start.hidden = !!sourceUrl
 
         elements.openButton = createElement("button", { id: "host-open-button", type: "button" }, message("openButton"))
         elements.openButton.title = message("openButtonTitle")
@@ -200,10 +253,15 @@
         elements.input.click()
     }
 
+    // Выбранный файл заменяет файл из адреса: адрес страницы — без параметров
     function openFile(file) {
         file.text().then(function (text) {
             elements.start.hidden = true
             showSource(false)
+            if (sourceUrl) {
+                sourceUrl = null
+                history.replaceState(null, "", location.pathname)
+            }
             showDocument(text, file.name, "")
         }, function (ex) {
             elements.start.hidden = false
@@ -212,10 +270,10 @@
     }
 
     function showSource(visible) {
-        if (visible && documentText === null) {
+        if (visible && current.text === null) {
             return
         }
-        elements.sourceText.textContent = visible ? documentText : ""
+        elements.sourceText.textContent = visible ? current.text : ""
         elements.source.hidden = !visible
     }
 

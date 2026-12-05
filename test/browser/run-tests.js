@@ -1,11 +1,12 @@
-// Проверки расширения для браузера: сборка (browser/build.js), схема на странице файла .drakon,
-// страница просмотра во вкладке, язык, тема и цветовая тема.
+// Проверки расширения для браузера: сборка (browser/build.js), файл как есть (raw) — схемой на
+// странице просмотра, страница просмотра во вкладке, язык, тема и цветовая тема.
 //
 //   npm run test:browser
 //
 // Расширение собирается заново и загружается в полный Chromium из кэша playwright (оболочка
 // headless_shell расширений не загружает) или в браузер из CHROMIUM_PATH. Файлы .drakon отдаёт
-// локальный http-сервер с разными типами содержимого.
+// локальный http-сервер с разными типами содержимого; файл как есть он отдаёт, как Gitea и GitHub,
+// с заголовком Content-Security-Policy: sandbox.
 "use strict"
 
 const fs = require("fs")
@@ -21,15 +22,19 @@ const sampleEn = fs.readFileSync(path.join(root, "samples", "en", "atm-withdrawa
 const sampleRu = fs.readFileSync(path.join(root, "samples", "ru", "atm-withdrawal.drakon"), "utf8")
 const otherDiagram = JSON.stringify({ name: "Injected", items: { a1: { type: "action", content: "Injected text" } } })
 
-// Адрес → тип содержимого и текст
+const plain = "text/plain; charset=utf-8"
+const rawCsp = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+
+// Адрес → тип содержимого, текст и заголовок Content-Security-Policy
 const routes = {
-    "/files/atm-withdrawal.drakon": ["text/plain; charset=utf-8", sampleEn],
-    "/files/ru/atm-withdrawal.drakon": ["text/plain; charset=utf-8", sampleRu],
-    "/files/query.drakon": ["text/plain; charset=utf-8", sampleEn],
-    "/json/atm-withdrawal.drakon": ["application/json; charset=utf-8", sampleEn],
-    "/files/broken.drakon": ["text/plain; charset=utf-8", "{ not json"],
-    "/files/atm-withdrawal.txt": ["text/plain; charset=utf-8", sampleEn],
-    "/html/page.drakon": ["text/html; charset=utf-8", "<!DOCTYPE html><title>page</title><pre>{}</pre>"]
+    "/files/atm-withdrawal.drakon": [plain, sampleEn, rawCsp],
+    "/files/ru/atm-withdrawal.drakon": [plain, sampleRu, rawCsp],
+    "/files/query.drakon": [plain, sampleEn, rawCsp],
+    "/files/broken.drakon": [plain, "{ not json", rawCsp],
+    "/files/atm-withdrawal.txt": [plain, sampleEn, rawCsp],
+    "/plain/atm-withdrawal.drakon": [plain, sampleEn, ""],
+    "/json/atm-withdrawal.drakon": ["application/json; charset=utf-8", sampleEn, ""],
+    "/html/page.drakon": ["text/html; charset=utf-8", "<!DOCTYPE html><title>page</title><pre>{}</pre>", ""]
 }
 
 let failures = 0
@@ -83,7 +88,11 @@ function startServer() {
             response.end()
             return
         }
-        response.writeHead(200, { "Content-Type": route[0] })
+        const headers = { "Content-Type": route[0] }
+        if (route[2]) {
+            headers["Content-Security-Policy"] = route[2]
+        }
+        response.writeHead(200, headers)
         response.end(route[1])
     })
     return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)))
@@ -108,6 +117,7 @@ async function launch(extensionDir, language) {
     return {
         context,
         extensionOrigin,
+        viewerUrl: extensionOrigin + "/viewer.html",
         close: async () => {
             await context.close()
             fs.rmSync(userDir, { recursive: true, force: true })
@@ -134,24 +144,30 @@ async function openPage(browser, url, options = {}) {
     return { page, errors }
 }
 
-function viewerFrame(page, extensionOrigin) {
-    return page.frames().find((frame) => frame.url().startsWith(extensionOrigin + "/viewer.html"))
-}
-
-// Фрейм просмотра на странице файла: ждёт, пока в нём появятся иконки схемы
-async function waitForDiagram(page, extensionOrigin, text) {
+async function waitFor(page, condition) {
     for (let i = 0; i < 50; i++) {
-        const frame = viewerFrame(page, extensionOrigin)
-        if (frame && (await frame.locator(".drakon-icon-content", { hasText: text }).count().catch(() => 0)) > 0) {
-            return frame
+        const result = await condition().catch(() => null)
+        if (result) {
+            return result
         }
         await page.waitForTimeout(100)
     }
     return null
 }
 
+// Страница просмотра во вкладке: адрес и иконка с текстом
+async function waitForViewer(browser, page, text) {
+    return waitFor(page, async () => page.url().startsWith(browser.viewerUrl)
+        && (await page.locator(".drakon-icon-content", { hasText: text }).count()) > 0)
+}
+
+
 async function isVisible(locator) {
     return (await locator.count()) > 0 && locator.first().isVisible()
+}
+
+function reportErrors(errors) {
+    check(errors.length === 0, "ошибок в консоли нет" + (errors.length ? ": " + errors.join("; ") : ""))
 }
 
 // -------------------------------------------------------------------------------------------
@@ -175,7 +191,8 @@ function testBuild(result) {
     check(referenced.length > 0 && referenced.every((file) => fs.existsSync(path.join(result.outDir, file))),
         "файлы, на которые ссылается viewer.html, есть в сборке")
     check(html.includes("script-src 'self'") && !html.includes("nonce"), "viewer.html: сценарии только из расширения, без разового ключа")
-    check(html.indexOf("browser/host.js") < html.indexOf("webview/viewer.js"), "browser/host.js загружается раньше веб-панели")
+    check(html.indexOf("browser/host.js") >= 0 && html.indexOf("browser/host.js") < html.indexOf("webview/viewer.js"),
+        "browser/host.js загружается раньше веб-панели")
 
     // Архив: имена и содержимое записей совпадают с каталогом сборки
     const zip = fs.readFileSync(result.zipPath)
@@ -218,129 +235,174 @@ function listFiles(dir, prefix = "") {
 }
 
 async function testRawPage(browser, baseUrl) {
-    console.log("Страница файла .drakon")
-    const { page, errors } = await openPage(browser, `${baseUrl}/files/atm-withdrawal.drakon`)
-    const frame = await waitForDiagram(page, browser.extensionOrigin, "Take the card")
-    check(!!frame, "текст файла показан схемой во фрейме расширения")
-    if (!frame) {
-        await page.close()
-        return
-    }
-    check(!(await page.locator("body > pre").isVisible()), "текст файла скрыт")
-    const info = await frame.evaluate(() => ({
+    console.log("Файл как есть (raw) с заголовком CSP sandbox")
+    const fileUrl = `${baseUrl}/files/atm-withdrawal.drakon`
+    const { page, errors } = await openPage(browser, fileUrl)
+    check(await waitForViewer(browser, page, "Take the card"), "вкладка переходит на страницу просмотра со схемой")
+    const url = new URL(page.url())
+    check(url.searchParams.get("src") === fileUrl && url.hash.startsWith("#document%3A"),
+        `в адресе страницы просмотра — адрес файла и ключ (${page.url().slice(browser.viewerUrl.length)})`)
+    const info = await page.evaluate(() => ({
         bodyClass: document.body.className,
         language: document.body.dataset.language,
         editable: document.body.dataset.editable,
         palette: document.getElementById("palette").hidden,
+        start: document.getElementById("host-start").hidden,
         title: document.title,
-        theme: document.getElementById("color-theme-select").value,
         themeName: document.getElementById("color-theme-select").selectedOptions[0].textContent
     }))
     check(info.bodyClass.includes("vscode-light"), `светлая тема системы — светлый вариант (${info.bodyClass})`)
     check(info.language.startsWith("en") && info.themeName === "By meaning", `язык интерфейса — язык браузера (${info.language}, ${info.themeName})`)
     check(info.editable === "false" && info.palette, "схема без правки: панели вставки нет")
-    check(info.title === "atm-withdrawal.drakon", `заголовок страницы просмотра — имя файла (${info.title})`)
+    check(info.start, "приглашения открыть файл нет")
+    check(info.title === "atm-withdrawal.drakon", `заголовок вкладки — имя файла (${info.title})`)
 
-    // Сообщение update от страницы файла веб-панель не получает: текст приходит только
-    // сообщением document через browser/host.js
-    await page.evaluate((text) => {
-        document.querySelector("iframe").contentWindow.postMessage({ type: "update", text: text, fileName: "x.drakon" }, "*")
-    }, otherDiagram)
-    await page.waitForTimeout(400)
-    check((await frame.locator(".drakon-icon-content", { hasText: "Injected text" }).count()) === 0
-        && (await frame.locator(".drakon-icon-content", { hasText: "Take the card" }).count()) > 0,
-    "сообщение update от страницы файла не меняет схему")
+    // Переход на страницу просмотра заменяет запись истории файла
+    await page.goBack()
+    check(page.url() === "about:blank", `«Назад» ведёт на страницу до файла (${page.url()})`)
+    await page.goForward()
+    check(await waitForViewer(browser, page, "Take the card"), "«Вперёд» снова показывает схему")
 
-    // Кнопка «{ }» возвращает текст файла, кнопка «Схема» — схему
-    await frame.locator("#open-text-button").click()
-    await page.waitForTimeout(200)
+    // Кнопка «{ }» открывает текст файла, кнопка «Flowchart» поверх него — схему
+    await page.locator("#open-text-button").click()
+    const textShown = await waitFor(page, async () => page.url() === fileUrl + "#drakon-text"
+        && await page.locator("body > pre").isVisible())
+    check(textShown, `кнопка «{ }» открывает текст файла (${page.url()})`)
     const back = page.locator("button", { hasText: "Flowchart" })
-    check(await page.locator("body > pre").isVisible() && !(await page.locator("iframe").isVisible()),
-        "кнопка «{ }» показывает текст файла")
     check(await isVisible(back), "поверх текста — кнопка «Flowchart»")
     if (await isVisible(back)) {
         await back.click()
-    } else {
-        await page.evaluate(() => document.querySelector("iframe").contentWindow.focus())
     }
-    await page.waitForTimeout(200)
-    check(await page.locator("iframe").isVisible() && !(await page.locator("body > pre").isVisible()) && !(await back.isVisible()),
-        "кнопка «Flowchart» возвращает схему")
+    check(await waitForViewer(browser, page, "Take the card"), "кнопка «Flowchart» возвращает схему")
 
-    check(errors.length === 0, "ошибок в консоли нет" + (errors.length ? ": " + errors.join("; ") : ""))
+    reportErrors(errors)
     await page.close()
 }
 
 async function testOtherPages(browser, baseUrl) {
     console.log("Другие адреса и типы содержимого")
-    for (const [url, text, description] of [
-        ["/json/atm-withdrawal.drakon", "Take the card", "файл с типом application/json показан схемой"],
-        ["/files/query.drakon?raw=1", "Take the card", "адрес с параметрами после .drakon показан схемой"]
+    for (const [url, description] of [
+        ["/plain/atm-withdrawal.drakon", "файл без заголовка CSP показан схемой"],
+        ["/json/atm-withdrawal.drakon", "файл с типом application/json показан схемой"],
+        ["/files/query.drakon?raw=1", "адрес с параметрами после .drakon показан схемой"]
     ]) {
         const { page } = await openPage(browser, baseUrl + url)
-        check(!!(await waitForDiagram(page, browser.extensionOrigin, text)), description)
+        check(await waitForViewer(browser, page, "Take the card"), description)
         await page.close()
     }
     for (const [url, description] of [
-        ["/files/atm-withdrawal.txt", "адрес не на .drakon: фрейма нет"],
-        ["/html/page.drakon", "страница HTML с адресом на .drakon: фрейма нет"]
+        ["/files/atm-withdrawal.txt", "адрес не на .drakon остаётся текстом"],
+        ["/html/page.drakon", "страница HTML с адресом на .drakon остаётся собой"]
     ]) {
         const { page } = await openPage(browser, baseUrl + url)
-        await page.waitForTimeout(500)
-        check(!viewerFrame(page, browser.extensionOrigin) && (await page.locator("iframe").count()) === 0, description)
+        await page.waitForTimeout(700)
+        check(page.url() === baseUrl + url && (await page.locator("iframe").count()) === 0, description)
         await page.close()
     }
 
-    // Файл не JSON: веб-панель сообщает об ошибке, её кнопка возвращает текст файла
+    // Файл не JSON: веб-панель сообщает об ошибке, её кнопка открывает текст файла
     const { page } = await openPage(browser, `${baseUrl}/files/broken.drakon`)
-    let frame = null
-    for (let i = 0; i < 50 && !frame; i++) {
-        const candidate = viewerFrame(page, browser.extensionOrigin)
-        if (candidate && await candidate.locator("#message").isVisible().catch(() => false)) {
-            frame = candidate
-        } else {
-            await page.waitForTimeout(100)
-        }
-    }
-    check(!!frame && (await frame.locator("#message-text").textContent()).startsWith("The file is not valid JSON"),
-        "файл не JSON: сообщение об ошибке")
-    if (frame) {
-        await frame.locator("#message-open-text-button").click()
-        await page.waitForTimeout(200)
-        check(await page.locator("body > pre").isVisible(), "кнопка сообщения показывает текст файла")
+    const message = await waitFor(page, async () => page.url().startsWith(browser.viewerUrl)
+        && await page.locator("#message").isVisible() && page.locator("#message-text").textContent())
+    check(!!message && message.startsWith("The file is not valid JSON"), "файл не JSON: сообщение об ошибке")
+    if (message) {
+        await page.locator("#message-open-text-button").click()
+        check(await waitFor(page, async () => page.url().endsWith("/files/broken.drakon#drakon-text")
+            && await page.locator("body > pre").isVisible()), "кнопка сообщения открывает текст файла")
     }
     await page.close()
+
+    // Страница просмотра во фрейме чужой страницы: веб-панель получает сообщения только от
+    // browser/host.js, сообщение update от страницы схему не меняет
+    const outer = await openPage(browser, `${baseUrl}/html/page.drakon`)
+    await outer.page.evaluate((url) => {
+        const frame = document.createElement("iframe")
+        frame.src = url
+        document.body.appendChild(frame)
+    }, browser.viewerUrl)
+    const frame = await waitFor(outer.page, async () => {
+        const found = outer.page.frames().find((item) => item.url().startsWith(browser.viewerUrl))
+        return found && await found.locator("#host-start").isVisible() ? found : null
+    })
+    if (frame) {
+        await outer.page.evaluate((text) => {
+            document.querySelector("iframe").contentWindow.postMessage({ type: "update", text: text, fileName: "x.drakon" }, "*")
+        }, otherDiagram)
+        await outer.page.waitForTimeout(400)
+    }
+    check(!!frame && (await frame.locator(".drakon-icon-content", { hasText: "Injected text" }).count()) === 0
+        && await frame.locator("#host-start").isVisible(), "сообщение update от чужой страницы не меняет схему")
+    await outer.page.close()
+}
+
+async function testViewerAddress(browser, baseUrl) {
+    console.log("Адрес страницы просмотра")
+    // Ключа в хранилище нет (браузер перезапущен): файл открывается заново по адресу
+    const fileUrl = `${baseUrl}/files/atm-withdrawal.drakon`
+    const { page, errors } = await openPage(browser, `${browser.viewerUrl}?src=${encodeURIComponent(fileUrl)}#document%3Amissing`)
+    check(await waitForViewer(browser, page, "Take the card") && !page.url().includes("missing"),
+        "ключа нет в хранилище — файл открывается заново и показан схемой")
+    reportErrors(errors)
+    await page.close()
+
+    // Адрес файла не http, https или file: страница его не берёт, даже если ключ есть в хранилище
+    const holder = await openPage(browser, browser.viewerUrl)
+    const key = (await holder.page.evaluate(() => chrome.runtime.sendMessage({
+        type: "store", text: "{}", fileName: "stored.drakon", url: ""
+    }))).key
+    await holder.page.close()
+    for (const src of ["javascript:alert(1)", "data:text/plain,{}"]) {
+        const item = await openPage(browser, `${browser.viewerUrl}?src=${encodeURIComponent(src)}#${encodeURIComponent(key)}`)
+        await item.page.waitForTimeout(700)
+        check(item.page.url().startsWith(browser.viewerUrl) && await item.page.locator("#host-start").isVisible()
+            && (await item.page.title()) !== "stored.drakon",
+            `адрес ${src.split(":")[0]}: не открывается, на странице — приглашение`)
+        await item.page.close()
+    }
+
+    // В хранилище остаются последние 20 файлов. Записи сохраняются с паузой: порядок записей
+    // фоновый сценарий определяет по времени сохранения
+    const tab = await openPage(browser, browser.viewerUrl)
+    const stored = await tab.page.evaluate(async () => {
+        const keys = []
+        for (let i = 0; i < 25; i++) {
+            const response = await chrome.runtime.sendMessage({ type: "store", text: "{}", fileName: `f${i}.drakon`, url: "" })
+            keys.push(response.key)
+            await new Promise((resolve) => setTimeout(resolve, 3))
+        }
+        const items = await chrome.storage.session.get(null)
+        const names = Object.keys(items).filter((name) => name.startsWith("document:"))
+        return { count: names.length, kept: keys.slice(5).every((key) => names.includes(key)), dropped: keys.slice(0, 5).some((key) => names.includes(key)) }
+    })
+    check(stored.count === 20 && stored.kept && !stored.dropped, `в хранилище — последние 20 файлов (${stored.count})`)
+    await tab.page.close()
 }
 
 async function testColorScheme(browser, baseUrl) {
     console.log("Тёмная тема и цветовая тема схемы")
-    const { page, errors } = await openPage(browser, `${baseUrl}/files/atm-withdrawal.drakon`, { colorScheme: "dark" })
-    const frame = await waitForDiagram(page, browser.extensionOrigin, "Take the card")
-    check(!!frame && (await frame.evaluate(() => document.body.className)).includes("vscode-dark"),
-        "тёмная тема системы — тёмный вариант")
-    if (!frame) {
-        await page.close()
-        return
-    }
+    const fileUrl = `${baseUrl}/files/atm-withdrawal.drakon`
+    const { page, errors } = await openPage(browser, fileUrl, { colorScheme: "dark" })
+    await waitForViewer(browser, page, "Take the card")
+    check((await page.evaluate(() => document.body.className)).includes("vscode-dark"), "тёмная тема системы — тёмный вариант")
     await page.emulateMedia({ colorScheme: "light" })
     await page.waitForTimeout(300)
-    check(!!frame && (await frame.evaluate(() => document.body.className)).includes("vscode-light"),
+    check((await page.evaluate(() => document.body.className)).includes("vscode-light"),
         "смена темы системы меняет вариант без перезагрузки")
 
     // Цветовая тема, выбранная на одной странице, переходит на открытые и новые страницы
-    const second = await openPage(browser, `${baseUrl}/files/atm-withdrawal.drakon`)
-    const secondFrame = await waitForDiagram(second.page, browser.extensionOrigin, "Take the card")
-    await secondFrame.locator("#color-theme-select").selectOption("paper")
+    const second = await openPage(browser, fileUrl)
+    await waitForViewer(browser, second.page, "Take the card")
+    await second.page.locator("#color-theme-select").selectOption("paper")
     await page.waitForTimeout(400)
-    check((await frame.locator("#color-theme-select").inputValue()) === "paper", "выбор цветовой темы переходит на открытую страницу")
-    const third = await openPage(browser, `${baseUrl}/files/atm-withdrawal.drakon`)
-    const thirdFrame = await waitForDiagram(third.page, browser.extensionOrigin, "Take the card")
-    check((await thirdFrame.locator("#color-theme-select").inputValue()) === "paper", "и на новую страницу")
-    await thirdFrame.locator("#color-theme-select").selectOption("semantic")
+    check((await page.locator("#color-theme-select").inputValue()) === "paper", "выбор цветовой темы переходит на открытую страницу")
+    const third = await openPage(browser, fileUrl)
+    await waitForViewer(browser, third.page, "Take the card")
+    check((await third.page.locator("#color-theme-select").inputValue()) === "paper", "и на новую страницу")
+    await second.page.locator("#color-theme-select").selectOption("semantic")
     await page.waitForTimeout(300)
 
     for (const item of [{ page, errors }, second, third]) {
-        check(item.errors.length === 0, "ошибок в консоли нет" + (item.errors.length ? ": " + item.errors.join("; ") : ""))
+        reportErrors(item.errors)
         await item.page.close()
     }
 }
@@ -348,32 +410,27 @@ async function testColorScheme(browser, baseUrl) {
 async function testLinks(browser, baseUrl) {
     console.log("Ссылки действий")
     const { page } = await openPage(browser, `${baseUrl}/files/atm-withdrawal.drakon`)
-    const frame = await waitForDiagram(page, browser.extensionOrigin, "Take the card")
-    check(!!frame, "схема показана")
-    if (!frame) {
-        await page.close()
-        return
-    }
+    check(await waitForViewer(browser, page, "Take the card"), "схема показана")
     // Сообщение openLink веб-панели: относительная ссылка — от адреса файла
     const opened = browser.context.waitForEvent("page", { timeout: 3000 }).catch(() => null)
-    await frame.evaluate(() => acquireVsCodeApi().postMessage({ type: "openLink", link: "../json/atm-withdrawal.drakon" }))
+    await page.evaluate(() => acquireVsCodeApi().postMessage({ type: "openLink", link: "atm-withdrawal.txt" }))
     const tab = await opened
     if (tab) {
         await tab.waitForLoadState().catch(() => { })
     }
-    check(!!tab && tab.url() === `${baseUrl}/json/atm-withdrawal.drakon`, `относительная ссылка открывается от адреса файла (${tab && tab.url()})`)
+    check(!!tab && tab.url() === `${baseUrl}/files/atm-withdrawal.txt`, `относительная ссылка открывается от адреса файла (${tab && tab.url()})`)
     if (tab) {
         await tab.close()
     }
     const blocked = browser.context.waitForEvent("page", { timeout: 1000 }).catch(() => null)
-    await frame.evaluate(() => acquireVsCodeApi().postMessage({ type: "openLink", link: "javascript:alert(1)" }))
+    await page.evaluate(() => acquireVsCodeApi().postMessage({ type: "openLink", link: "javascript:alert(1)" }))
     check(!(await blocked), "ссылка javascript: не открывается")
     await page.close()
 }
 
 async function testTab(browser) {
     console.log("Страница просмотра во вкладке")
-    const { page, errors } = await openPage(browser, `${browser.extensionOrigin}/viewer.html`)
+    const { page, errors } = await openPage(browser, browser.viewerUrl)
     check(await page.locator("#host-start").isVisible() && await page.locator("#host-start-button").isVisible(),
         "без файла — приглашение открыть файл")
     check(await page.locator("#toolbar #host-open-button").count() === 1, "на панели инструментов — кнопка открытия файла")
@@ -401,7 +458,7 @@ async function testTab(browser) {
     check((await page.locator(".drakon-icon-content", { hasText: "Injected text" }).count()) > 0 && (await page.title()) === "dropped.drakon",
         "перетащенный файл показан схемой")
 
-    check(errors.length === 0, "ошибок в консоли нет" + (errors.length ? ": " + errors.join("; ") : ""))
+    reportErrors(errors)
     await page.close()
 }
 
@@ -410,25 +467,22 @@ async function testRussian(extensionDir, baseUrl) {
     const browser = await launch(extensionDir, "ru")
     try {
         const { page, errors } = await openPage(browser, `${baseUrl}/files/ru/atm-withdrawal.drakon`)
-        const frame = await waitForDiagram(page, browser.extensionOrigin, "Принять карту")
-        check(!!frame, "схема на русском показана")
-        if (frame) {
-            const info = await frame.evaluate(() => ({
-                language: document.body.dataset.language,
-                themeName: document.getElementById("color-theme-select").selectedOptions[0].textContent,
-                openTitle: document.getElementById("open-text-button").title
-            }))
-            check(info.language.startsWith("ru") && info.themeName === "По смыслу" && info.openTitle === "Открыть как текст",
-                `интерфейс веб-панели на русском (${info.language}, ${info.themeName})`)
-            await frame.locator("#open-text-button").click()
-            await page.waitForTimeout(200)
-            check(await isVisible(page.locator("button", { hasText: "Схема" })), "кнопка «Схема» поверх текста")
-        }
-        const tab = await openPage(browser, `${browser.extensionOrigin}/viewer.html`)
+        check(await waitForViewer(browser, page, "Принять карту"), "схема на русском показана")
+        const info = await page.evaluate(() => ({
+            language: document.body.dataset.language,
+            themeName: document.getElementById("color-theme-select").selectedOptions[0].textContent,
+            openTitle: document.getElementById("open-text-button").title
+        }))
+        check(info.language.startsWith("ru") && info.themeName === "По смыслу" && info.openTitle === "Открыть как текст",
+            `интерфейс веб-панели на русском (${info.language}, ${info.themeName})`)
+        await page.locator("#open-text-button").click()
+        check(await waitFor(page, async () => isVisible(page.locator("button", { hasText: "Схема" }))), "кнопка «Схема» поверх текста")
+
+        const tab = await openPage(browser, browser.viewerUrl)
         check((await tab.page.locator("#host-start-text").textContent()).startsWith("Откройте файл .drakon"),
             "приглашение во вкладке на русском")
         for (const item of [{ page, errors }, tab]) {
-            check(item.errors.length === 0, "ошибок в консоли нет" + (item.errors.length ? ": " + item.errors.join("; ") : ""))
+            reportErrors(item.errors)
         }
     } finally {
         await browser.close()
@@ -446,6 +500,7 @@ async function main() {
         try {
             await testRawPage(browser, baseUrl)
             await testOtherPages(browser, baseUrl)
+            await testViewerAddress(browser, baseUrl)
             await testColorScheme(browser, baseUrl)
             await testLinks(browser, baseUrl)
             await testTab(browser)
