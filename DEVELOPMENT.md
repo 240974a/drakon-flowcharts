@@ -350,7 +350,7 @@ npm run test:gitea       # сборка и проверки, в том числ�
 - `drakon-flowcharts/drakon-gitea-render` — программа показа;
 - `drakon-flowcharts/app.ini` — раздел для `app.ini`.
 
-Как Gitea показывает файл (проверено на Gitea 1.27.2):
+Как Gitea показывает файл (проверено на Gitea 1.27.2 и 28.4.0):
 
 1. На странице файла вместо текста — фрейм `<iframe class="external-render-iframe">` с адресом
    `<владелец>/<репозиторий>/render/<ссылка>/<путь>`. Высота фрейма по стилям Gitea —
@@ -406,9 +406,12 @@ npm run test:gitea       # сборка и проверки, в том числ�
   `<textarea>` браузер получает без изменений: закрывающий тег, сценарий, ссылки на символы, CRLF,
   русский текст, перевод строки в начале и без него в конце.
 
-`test/gitea/gitea.sh` (`npm run test:gitea`) запускает в Docker образ `gitea/gitea` (версия —
-`GITEA_VERSION`, по умолчанию 1.27.2) на свободном порту, ставит модуль, как в README (архив — в
-`/data/gitea`, раздел — в `app.ini`, перезапуск), заводит пользователя и запускает те же проверки с
+`test/gitea/gitea.sh` (`npm run test:gitea`) запускает в Docker образ `gitea/gitea` (тег —
+`GITEA_VERSION`, по умолчанию 28.4.0; проверялись также 28.4.0-rootless и 1.27.2) на свободном
+порту, ставит модуль, как в README, и перезапускает Gitea. В обычном образе архив распаковывается в
+`/data/gitea`, раздел дописывается в `app.ini`; в образе rootless (тег с `-rootless`, как в
+приложении TrueNAS) — архив в `/var/lib/gitea/custom`, раздел задают переменные окружения
+`GITEA__markup_0X2E_drakon__*`. Затем сценарий заводит пользователя и запускает те же проверки с
 `GITEA_URL`, `GITEA_USER` и `GITEA_PASSWORD` в каждом браузере из `TEST_BROWSERS` (по умолчанию
 `chromium`):
 

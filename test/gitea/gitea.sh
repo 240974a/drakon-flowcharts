@@ -3,12 +3,17 @@
 #
 #   test/gitea/gitea.sh                       # или: npm run test:gitea
 #   GITEA_VERSION=1.27.2 test/gitea/gitea.sh
+#   GITEA_VERSION=28.4.0-rootless test/gitea/gitea.sh
 #   TEST_BROWSERS="chromium firefox" test/gitea/gitea.sh
 #
-# Сценарий запускает образ gitea/gitea (SQLite, установка без мастера, регистрация закрыта) на
-# свободном порту 127.0.0.1 и ставит в него модуль так же, как README: распаковывает архив сборки
-# в каталог настроек /data/gitea, дописывает раздел [markup.drakon] из архива в app.ini и
-# перезапускает Gitea. Затем заводит пользователя tester и запускает test/gitea/run-tests.js с
+# Сценарий запускает образ gitea/gitea:$GITEA_VERSION (SQLite, установка без мастера, регистрация
+# закрыта) на свободном порту 127.0.0.1 и ставит в него модуль так же, как README:
+# - обычный образ: архив сборки распаковывается в каталог настроек /data/gitea, раздел
+#   [markup.drakon] из архива дописывается в app.ini;
+# - образ rootless (тег с -rootless, его ставит приложение Gitea в TrueNAS): каталог настроек —
+#   /var/lib/gitea/custom, раздел задают переменные окружения GITEA__markup_0X2E_drakon__*, как
+#   поле Additional Environment Variables приложения TrueNAS;
+# затем Gitea перезапускается. Затем заводит пользователя tester и запускает test/gitea/run-tests.js с
 # GITEA_URL, GITEA_USER и GITEA_PASSWORD в каждом браузере из TEST_BROWSERS (по умолчанию
 # chromium). Firefox из кэша playwright требует системных библиотек GTK, которых может не быть,
 # поэтому для него сценарий запускает сервер playwright в образе mcr.microsoft.com/playwright той
@@ -16,7 +21,13 @@
 # PLAYWRIGHT_WS Firefox получает как есть. Контейнеры удаляются при любом исходе прогона.
 set -euo pipefail
 
-version="${GITEA_VERSION:-1.27.2}"
+version="${GITEA_VERSION:-28.4.0}"
+if [[ "$version" == *-rootless ]]; then
+    custom="/var/lib/gitea/custom"
+else
+    custom="/data/gitea"
+fi
+render_command="$custom/drakon-flowcharts/drakon-gitea-render"
 project="$(cd "$(dirname "$0")/../.." && pwd)"
 container="drakon-flowcharts-gitea-test-$$"
 playwright_container="drakon-flowcharts-playwright-$$"
@@ -49,6 +60,17 @@ wait_for_gitea() {
 cd "$project"
 archive="$(node gitea/build.js | grep '\.tar\.gz$')"
 
+markup_env=()
+if [[ "$version" == *-rootless ]]; then
+    markup_env=(
+        -e GITEA__markup_0X2E_drakon__ENABLED=true
+        -e GITEA__markup_0X2E_drakon__FILE_EXTENSIONS=.drakon
+        -e GITEA__markup_0X2E_drakon__RENDER_COMMAND="$render_command"
+        -e GITEA__markup_0X2E_drakon__IS_INPUT_FILE=false
+        -e GITEA__markup_0X2E_drakon__RENDER_CONTENT_MODE=iframe
+    )
+fi
+
 trap 'docker rm -f "$container" "$playwright_container" >/dev/null 2>&1 || true' EXIT
 docker run -d --name "$container" \
     -p "127.0.0.1:$port:3000" \
@@ -56,15 +78,19 @@ docker run -d --name "$container" \
     -e GITEA__database__DB_TYPE=sqlite3 \
     -e GITEA__server__ROOT_URL="$url/" \
     -e GITEA__service__DISABLE_REGISTRATION=true \
+    "${markup_env[@]}" \
     "gitea/gitea:$version" >/dev/null
 wait_for_gitea
 
 docker cp "$archive" "$container:/tmp/drakon-flowcharts-gitea.tar.gz"
-docker exec -u root "$container" sh -c \
-    'tar -xzf /tmp/drakon-flowcharts-gitea.tar.gz -C /data/gitea && cat /data/gitea/drakon-flowcharts/app.ini >> /data/gitea/conf/app.ini'
+docker exec -u root "$container" tar -xzf /tmp/drakon-flowcharts-gitea.tar.gz -C "$custom"
+if [[ "$version" != *-rootless ]]; then
+    docker exec -u root "$container" sh -c "cat $custom/drakon-flowcharts/app.ini >> $custom/conf/app.ini"
+fi
 docker restart "$container" >/dev/null
 wait_for_gitea
 
+# gitea admin не запускается от root; в образе rootless пользователь по умолчанию — git
 docker exec -u git "$container" gitea admin user create --username "$user" --password "$password" \
     --email "$user@example.com" --admin --must-change-password=false >/dev/null
 

@@ -165,8 +165,8 @@ Chromium: Opera, Яндекс Браузере, Chrome, Edge. Схема пок�
 ## В Gitea
 
 Модуль показа для Gitea из того же репозитория показывает файлы `.drakon` схемой на странице файла
-в любом браузере, без расширения. Схема показывается только для просмотра. Проверен на Gitea 1.27.2
-в Chromium и Firefox.
+в любом браузере, без расширения. Схема показывается только для просмотра. Проверен на Gitea 28.4.0
+и 1.27.2 в Chromium и Firefox.
 
 - Кнопка **View Source** (`<>`) в шапке файла или кнопка `{ }` на панели инструментов схемы
   показывает текст файла.
@@ -202,6 +202,18 @@ Chromium: Opera, Яндекс Браузере, Chrome, Edge. Схема пок�
 
    Если в `ROOT_URL` есть подкаталог (`https://example.com/git/`), адрес файлов страницы с ним
    передают аргументом: `drakon-gitea-render /git/assets/drakon-flowcharts`.
+
+В образе Docker `rootless` (его ставит приложение Gitea в TrueNAS SCALE) каталог настроек —
+`/var/lib/gitea/custom`, `app.ini` — `/etc/gitea/app.ini`. Раздел можно задать и переменными
+окружения, например в поле **Additional Environment Variables** приложения TrueNAS:
+
+| Имя | Значение |
+|---|---|
+| `GITEA__markup_0X2E_drakon__ENABLED` | `true` |
+| `GITEA__markup_0X2E_drakon__FILE_EXTENSIONS` | `.drakon` |
+| `GITEA__markup_0X2E_drakon__RENDER_COMMAND` | `/var/lib/gitea/custom/drakon-flowcharts/drakon-gitea-render` |
+| `GITEA__markup_0X2E_drakon__IS_INPUT_FILE` | `false` |
+| `GITEA__markup_0X2E_drakon__RENDER_CONTENT_MODE` | `iframe` |
 
 Программа показа — сценарий оболочки: ей нужны только `sh` и `sed`, в образе Docker Gitea они есть.
 Страницу схемы Gitea показывает в изолированном фрейме (`RENDER_CONTENT_MODE = iframe`): доступа к

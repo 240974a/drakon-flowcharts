@@ -160,7 +160,7 @@ Until the extension appears in the Opera add-ons catalog, install it from the re
 
 A renderer for Gitea from the same repository shows `.drakon` files as diagrams on the file page,
 in any browser and without an extension. It shows diagrams for viewing only. Checked with Gitea
-1.27.2 in Chromium and Firefox.
+28.4.0 and 1.27.2 in Chromium and Firefox.
 
 - The **View Source** button (`<>`) in the file header or the `{ }` button on the diagram toolbar
   shows the file text.
@@ -196,6 +196,18 @@ The Gitea administrator installs it:
 
    If `ROOT_URL` has a sub-path (`https://example.com/git/`), give the address of the page files
    with it as an argument: `drakon-gitea-render /git/assets/drakon-flowcharts`.
+
+In the `rootless` Docker image (the Gitea app in TrueNAS SCALE uses it) the custom directory is
+`/var/lib/gitea/custom` and `app.ini` is `/etc/gitea/app.ini`. The section can also be given as
+environment variables, for example in **Additional Environment Variables** of the TrueNAS app:
+
+| Name | Value |
+|---|---|
+| `GITEA__markup_0X2E_drakon__ENABLED` | `true` |
+| `GITEA__markup_0X2E_drakon__FILE_EXTENSIONS` | `.drakon` |
+| `GITEA__markup_0X2E_drakon__RENDER_COMMAND` | `/var/lib/gitea/custom/drakon-flowcharts/drakon-gitea-render` |
+| `GITEA__markup_0X2E_drakon__IS_INPUT_FILE` | `false` |
+| `GITEA__markup_0X2E_drakon__RENDER_CONTENT_MODE` | `iframe` |
 
 The renderer is a shell script: it needs only `sh` and `sed`, which the Gitea Docker image has. Gitea
 shows its page in an isolated frame (`RENDER_CONTENT_MODE = iframe`): the diagram page has no access
