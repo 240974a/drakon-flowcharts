@@ -131,9 +131,34 @@ tags are kept, without attributes, so a file cannot run scripts or restyle the e
 |---|---|---|
 | `drakonFlowcharts.colorTheme` | `semantic` (By meaning), `vscode` (VS Code colors), `paper` (Black and white), `classic` | `semantic` |
 
+## In the browser
+
+A browser extension from the same repository shows `.drakon` files as diagrams in Chromium-based
+browsers: Opera, Yandex Browser, Chrome, Edge. It shows diagrams for viewing only.
+
+- A link to a raw `.drakon` file opens as a diagram. The `{ }` button shows the file text,
+  **Flowchart** brings the diagram back.
+- The extension button on the browser toolbar opens a page where you pick a `.drakon` file or drop
+  it.
+- Local files (`file:///…/name.drakon`) open as diagrams too, once access to file URLs is allowed in
+  the extension details.
+- The interface follows the browser language (English or Russian), light or dark variant follows
+  the system theme.
+
+Until the extension appears in the Opera add-ons catalog, install it from the repository:
+
+1. Build it: `npm install`, then `npm run build:browser`. The extension is in `dist/browser/`; the
+   same files are packed into `dist/drakon-flowcharts-browser-<version>.zip`.
+2. Open the extensions page: `opera://extensions` in Opera, `browser://extensions` in Yandex
+   Browser, `chrome://extensions` in Chrome.
+3. Turn on developer mode, choose **Load unpacked** and select the `dist/browser` folder (or a
+   folder with the unpacked zip).
+4. For local files, open the extension details and allow access to file URLs.
+
 ## Roadmap
 
-A rich text editor for icon text, as in DrakonHub: bold, italics and lists without writing HTML.
+- A rich text editor for icon text, as in DrakonHub: bold, italics and lists without writing HTML.
+- In the browser: `.drakon` files shown as diagrams in the Gitea web interface.
 
 ## Credits
 

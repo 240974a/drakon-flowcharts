@@ -1,6 +1,8 @@
 # В пакет расширения попадают только src/, webview/, shared/, vendor/, l10n/, иконка и README.md.
 # Снимки из описания в пакет не входят: страница расширения в VS Code показывает картинки только
 # по адресам https, а не из файлов пакета. README.ru.md и DEVELOPMENT.md читают в репозитории
+browser/**
+dist/**
 test-page/**
 samples/**
 test/**

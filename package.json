@@ -113,7 +113,9 @@
   "scripts": {
     "test": "node test/run-tests.js",
     "test:vscode": "node test/vscode/run.js",
-    "package": "vsce package"
+    "package": "vsce package",
+    "build:browser": "node browser/build.js",
+    "test:browser": "node test/browser/run-tests.js"
   },
   "devDependencies": {
     "@vscode/test-electron": "^3.1.0",

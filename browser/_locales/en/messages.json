@@ -1,0 +1,34 @@
+{
+  "extName": {
+    "message": "DRAKON Flowcharts"
+  },
+  "extDescription": {
+    "message": "View DRAKON flowcharts from .drakon files (the DrakonHub format) in the browser: links to raw files and local files."
+  },
+  "actionTitle": {
+    "message": "Open a .drakon file"
+  },
+  "openPrompt": {
+    "message": "Open a .drakon file (the DrakonHub format) or drop it here."
+  },
+  "openButton": {
+    "message": "Open file…"
+  },
+  "openButtonTitle": {
+    "message": "Open another .drakon file"
+  },
+  "showDiagram": {
+    "message": "Flowchart"
+  },
+  "showDiagramTitle": {
+    "message": "Show as a DRAKON flowchart"
+  },
+  "readFailed": {
+    "message": "The file could not be read: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  }
+}

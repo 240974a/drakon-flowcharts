@@ -1,0 +1,34 @@
+{
+  "extName": {
+    "message": "DRAKON Flowcharts"
+  },
+  "extDescription": {
+    "message": "Просмотр схем ДРАКОН из файлов .drakon (формат DrakonHub) в браузере: ссылки на файлы как есть (raw) и локальные файлы."
+  },
+  "actionTitle": {
+    "message": "Открыть файл .drakon"
+  },
+  "openPrompt": {
+    "message": "Откройте файл .drakon (формат DrakonHub) или перетащите его сюда."
+  },
+  "openButton": {
+    "message": "Открыть файл…"
+  },
+  "openButtonTitle": {
+    "message": "Открыть другой файл .drakon"
+  },
+  "showDiagram": {
+    "message": "Схема"
+  },
+  "showDiagramTitle": {
+    "message": "Показать схемой ДРАКОН"
+  },
+  "readFailed": {
+    "message": "Файл не удалось прочитать: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  }
+}

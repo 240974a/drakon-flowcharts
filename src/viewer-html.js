@@ -1,7 +1,9 @@
 // Разметка веб-панели схемы ДРАКОН: просмотр и правка.
 //
 // Модуль не зависит от vscode: тест собирает ту же разметку с адресами ресурсов обычного
-// http-сервера и проверяет её в браузере вместе с политикой безопасности (CSP).
+// http-сервера и проверяет её в браузере вместе с политикой безопасности (CSP). Сборка
+// расширения для браузера (browser/build.js) получает из него страницу просмотра со своими
+// стилями и сценарием, который подменяет API веб-панели VS Code.
 "use strict"
 
 const crypto = require("crypto")
@@ -41,25 +43,32 @@ function escapeAttr(value) {
  * @param {string} params.language язык интерфейса VS Code (vscode.env.language)
  * @param {string} [params.colorTheme] цветовая тема схемы (настройка drakonFlowcharts.colorTheme)
  * @param {boolean} [params.editable] схему можно править: файл не только для чтения
- * @param {string} [params.nonce] разовый ключ для тегов script
+ * @param {string|null} [params.nonce] разовый ключ для тегов script; null — скрипты разрешены по
+ *     источнику cspSource (статическая страница расширения для браузера)
+ * @param {string[]} [params.hostStyles] стили страницы-хозяина, после стилей веб-панели
+ * @param {string[]} [params.hostScripts] сценарии страницы-хозяина, до сценариев веб-панели
  * @returns {string}
  */
-function buildViewerHtml({ resource, cspSource, language, colorTheme = "", editable = false, nonce = createNonce() }) {
+function buildViewerHtml({
+    resource, cspSource, language, colorTheme = "", editable = false, nonce = createNonce(),
+    hostStyles = [], hostScripts = []
+}) {
     // DrakonWidget и simplewidgets создают теги <style> из кода, поэтому style-src включает
-    // 'unsafe-inline'; скрипты разрешены только с разовым ключом
+    // 'unsafe-inline'; скрипты разрешены только с разовым ключом либо только из cspSource
     const csp = [
         "default-src 'none'",
         `img-src ${cspSource} data: blob:`,
         `style-src ${cspSource} 'unsafe-inline'`,
         `font-src ${cspSource}`,
-        `script-src 'nonce-${nonce}'`
+        nonce === null ? `script-src ${cspSource}` : `script-src 'nonce-${nonce}'`
     ].join("; ")
+    const nonceAttr = nonce === null ? "" : ` nonce="${nonce}"`
 
-    const links = styles
+    const links = styles.concat(hostStyles)
         .map((path) => `    <link rel="stylesheet" href="${escapeAttr(resource(path))}" />`)
         .join("\n")
-    const scriptTags = scripts
-        .map((path) => `    <script nonce="${nonce}" src="${escapeAttr(resource(path))}"></script>`)
+    const scriptTags = hostScripts.concat(scripts)
+        .map((path) => `    <script${nonceAttr} src="${escapeAttr(resource(path))}"></script>`)
         .join("\n")
 
     return `<!DOCTYPE html>
@@ -97,4 +106,4 @@ ${scriptTags}
 `
 }
 
-module.exports = { buildViewerHtml, resourceRoots }
+module.exports = { buildViewerHtml, resourceRoots, styles, scripts, imagesDir }
