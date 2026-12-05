@@ -27,6 +27,7 @@ code --install-extension <name>-<version>.vsix
 | `webview/drakon-text.js` | Текст иконок в двух видах, обычный текст и HTML: выбор формата схемы, очистка HTML, преобразования |
 | `shared/` | Общее для расширения и тестовой страницы: модель файла (`drakon-model.js`), перевод меню, подписи схемы, сброс отступов текста иконок |
 | `package.nls*.json` | Строки манифеста на английском и русском |
+| `CHANGELOG.md` | Изменения по версиям на английском; vsce кладёт файл в пакет, Marketplace показывает его на вкладке Changelog |
 | `l10n/` | Перевод сообщений расширения (`vscode.l10n`) на русский |
 | `media/` | Иконка расширения (`icon.svg` — исходник, `icon.png` — в пакете) и снимки для описания |
 | `samples/en/`, `samples/ru/` | Образцы `.drakon` на двух языках: `atm-withdrawal.drakon` — силуэт из шести веток с подсказками `hint`, `sensor-polling.drakon` — все группы иконок палитры «По смыслу» |
@@ -229,8 +230,14 @@ test/vscode/docker.sh screenshots    # или: xvfb-run -a node test/vscode/scre
 ## Публикация
 
 Публикует человек: `npx vsce publish` от имени издателя `g-iot` (нужен токен Azure DevOps с правом
-Marketplace › Manage). Перед публикацией — поднять `version` в `package.json` и проверить пакет:
-`npm run package`, затем `npx vsce ls`.
+Marketplace › Manage). Перед публикацией:
+
+1. Поднять версию: `npm version <версия> --no-git-tag-version` меняет `package.json` и
+   `package-lock.json`.
+2. Дописать раздел версии в `CHANGELOG.md`.
+3. Проверить пакет: `npm run package`, затем `npx vsce ls`.
+4. Отправить коммиты и метку версии `v<версия>` в репозиторий на GitHub раньше, чем пакет в
+   Marketplace: картинки описания берутся из репозитория.
 
 ## Совместимость с DrakonHub
 
