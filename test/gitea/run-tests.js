@@ -7,18 +7,26 @@
 // Проверки на Gitea идут, если заданы GITEA_URL, GITEA_USER и GITEA_PASSWORD: их передаёт
 // test/gitea/gitea.sh, который запускает Gitea в контейнере и ставит в него модуль по README.
 // Пользователь — администратор Gitea; сценарий заводит ему репозиторий со схемами через API Gitea
-// и открывает страницы файлов в Chromium (CHROMIUM_PATH, иначе кэш playwright). Программа показа
-// без Gitea запускается здешними sh и sed, на Gitea — sh и sed образа Gitea (BusyBox).
+// и открывает страницы файлов в браузере. Программа показа без Gitea запускается здешними sh и
+// sed, на Gitea — sh и sed образа Gitea (BusyBox).
+//
+// Снимки страницы файла в светлой и тёмной теме — test/output/gitea-<браузер>-<тема>.png.
+//
+// Браузер — TEST_BROWSER: chromium (по умолчанию; CHROMIUM_PATH, иначе кэш playwright) или
+// firefox. С PLAYWRIGHT_WS сценарий подключается к серверу playwright (playwright run-server) по
+// этому адресу, а не запускает браузер сам: так test/gitea/gitea.sh запускает Firefox в контейнере
+// Playwright, где есть нужные ему системные библиотеки.
 "use strict"
 
 const childProcess = require("child_process")
 const fs = require("fs")
 const os = require("os")
 const path = require("path")
-const { chromium } = require("playwright-core")
+const { chromium, firefox } = require("playwright-core")
 const { build } = require("../../gitea/build")
 
 const root = path.resolve(__dirname, "..", "..")
+const outputDir = path.join(root, "test", "output")
 const sampleEn = fs.readFileSync(path.join(root, "samples", "en", "atm-withdrawal.drakon"), "utf8")
 const sampleRu = fs.readFileSync(path.join(root, "samples", "ru", "atm-withdrawal.drakon"), "utf8")
 const sensorEn = fs.readFileSync(path.join(root, "samples", "en", "sensor-polling.drakon"), "utf8")
@@ -78,6 +86,19 @@ function findChromium() {
         throw new Error("Chromium not found: set CHROMIUM_PATH or run `npx playwright-core install chromium-headless-shell`")
     }
     return found[0].binary
+}
+
+const browserName = process.env.TEST_BROWSER || "chromium"
+
+function launchBrowser() {
+    const type = { chromium, firefox }[browserName]
+    if (!type) {
+        throw new Error(`Unknown TEST_BROWSER: ${browserName}`)
+    }
+    if (process.env.PLAYWRIGHT_WS) {
+        return type.connect(process.env.PLAYWRIGHT_WS)
+    }
+    return type.launch(browserName === "chromium" ? { executablePath: findChromium() } : {})
 }
 
 function listFiles(dir, prefix = "") {
@@ -308,6 +329,7 @@ async function testFilePage(browser, version) {
     const inner = await frame.evaluate(() => ({ height: innerHeight, scroll: document.documentElement.scrollHeight }))
     check(Math.abs(height - 720) <= 1 && inner.height === height && inner.scroll <= inner.height,
         `высота фрейма — 80% окна и не растёт (${height}, страница ${inner.scroll})`)
+    await page.screenshot({ path: path.join(outputDir, `gitea-${browserName}-light.png`) })
 
     // Цветовая тема: изолированному фрейму localStorage недоступен, выбор действует на странице
     await frame.locator("#color-theme-select").selectOption("paper")
@@ -419,6 +441,7 @@ async function testThemes(browser) {
         background: document.body.style.getPropertyValue("--vscode-editor-background")
     }))
     check(!!info && info.bodyClass.includes("vscode-dark"), "тема пользователя gitea-dark — тёмный вариант схемы")
+    await page.screenshot({ path: path.join(outputDir, `gitea-${browserName}-dark.png`) })
     check(!!info && !!info.background && info.background !== "rgb(255, 255, 255)", `фон схемы — тёмный цвет страницы Gitea (${info && info.background})`)
     reportErrors(errors)
     await page.close()
@@ -441,11 +464,13 @@ async function testRussian(browser) {
 }
 
 async function main() {
+    fs.mkdirSync(outputDir, { recursive: true })
     const result = build()
     renderPath = result.renderPath
     testBuild(result)
 
-    const browser = await chromium.launch({ executablePath: findChromium() })
+    const browser = await launchBrowser()
+    console.log(`Браузер: ${browserName} ${browser.version()}`)
     try {
         await testRender(browser, result)
         if (gitea.url && gitea.user && gitea.password) {

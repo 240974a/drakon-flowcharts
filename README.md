@@ -160,7 +160,7 @@ Until the extension appears in the Opera add-ons catalog, install it from the re
 
 A renderer for Gitea from the same repository shows `.drakon` files as diagrams on the file page,
 in any browser and without an extension. It shows diagrams for viewing only. Checked with Gitea
-1.27.2.
+1.27.2 in Chromium and Firefox.
 
 - The **View Source** button (`<>`) in the file header or the `{ }` button on the diagram toolbar
   shows the file text.

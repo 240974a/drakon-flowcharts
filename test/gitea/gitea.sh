@@ -3,17 +3,24 @@
 #
 #   test/gitea/gitea.sh                       # или: npm run test:gitea
 #   GITEA_VERSION=1.27.2 test/gitea/gitea.sh
+#   TEST_BROWSERS="chromium firefox" test/gitea/gitea.sh
 #
 # Сценарий запускает образ gitea/gitea (SQLite, установка без мастера, регистрация закрыта) на
 # свободном порту 127.0.0.1 и ставит в него модуль так же, как README: распаковывает архив сборки
 # в каталог настроек /data/gitea, дописывает раздел [markup.drakon] из архива в app.ini и
 # перезапускает Gitea. Затем заводит пользователя tester и запускает test/gitea/run-tests.js с
-# GITEA_URL, GITEA_USER и GITEA_PASSWORD. Контейнер удаляется при любом исходе прогона.
+# GITEA_URL, GITEA_USER и GITEA_PASSWORD в каждом браузере из TEST_BROWSERS (по умолчанию
+# chromium). Firefox из кэша playwright требует системных библиотек GTK, которых может не быть,
+# поэтому для него сценарий запускает сервер playwright в образе mcr.microsoft.com/playwright той
+# же версии, что playwright-core, с сетью хоста, и передаёт его адрес в PLAYWRIGHT_WS; заданный
+# PLAYWRIGHT_WS Firefox получает как есть. Контейнеры удаляются при любом исходе прогона.
 set -euo pipefail
 
 version="${GITEA_VERSION:-1.27.2}"
 project="$(cd "$(dirname "$0")/../.." && pwd)"
 container="drakon-flowcharts-gitea-test-$$"
+playwright_container="drakon-flowcharts-playwright-$$"
+browsers="${TEST_BROWSERS:-chromium}"
 user="tester"
 password="Tester-12345"
 
@@ -21,7 +28,10 @@ password="Tester-12345"
 export NO_PROXY="127.0.0.1,localhost${NO_PROXY:+,$NO_PROXY}"
 export no_proxy="$NO_PROXY"
 
-port="$(node -e 'const s = require("net").createServer().listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close() })')"
+free_port() {
+    node -e 'const s = require("net").createServer().listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close() })'
+}
+port="$(free_port)"
 url="http://127.0.0.1:$port"
 
 wait_for_gitea() {
@@ -39,7 +49,7 @@ wait_for_gitea() {
 cd "$project"
 archive="$(node gitea/build.js | grep '\.tar\.gz$')"
 
-trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+trap 'docker rm -f "$container" "$playwright_container" >/dev/null 2>&1 || true' EXIT
 docker run -d --name "$container" \
     -p "127.0.0.1:$port:3000" \
     -e GITEA__security__INSTALL_LOCK=true \
@@ -58,5 +68,38 @@ wait_for_gitea
 docker exec -u git "$container" gitea admin user create --username "$user" --password "$password" \
     --email "$user@example.com" --admin --must-change-password=false >/dev/null
 
+# Сервер playwright с Firefox в контейнере; playwright-core из node_modules — тот же, что у проверок
+start_firefox_server() {
+    local pw_version pw_port
+    pw_version="$(node -p 'require("playwright-core/package.json").version')"
+    pw_port="$(free_port)"
+    docker run -d --rm --init --name "$playwright_container" --network host \
+        -v "$project/node_modules/playwright-core:/playwright-core:ro" \
+        "mcr.microsoft.com/playwright:v$pw_version-noble" \
+        node /playwright-core/cli.js run-server --host 127.0.0.1 --port "$pw_port" >/dev/null
+    for _ in $(seq 60); do
+        if docker logs "$playwright_container" 2>&1 | grep -q "Listening on"; then
+            echo "ws://127.0.0.1:$pw_port/"
+            return 0
+        fi
+        sleep 1
+    done
+    docker logs "$playwright_container" | tail -20 >&2
+    echo "Playwright server did not start" >&2
+    exit 1
+}
+
 echo "Gitea $version: $url"
-GITEA_URL="$url" GITEA_USER="$user" GITEA_PASSWORD="$password" node test/gitea/run-tests.js
+status=0
+for browser in $browsers; do
+    ws=""
+    if [ "$browser" = firefox ]; then
+        ws="${PLAYWRIGHT_WS:-}"
+        if [ -z "$ws" ]; then
+            ws="$(start_firefox_server)"
+        fi
+    fi
+    TEST_BROWSER="$browser" PLAYWRIGHT_WS="$ws" GITEA_URL="$url" GITEA_USER="$user" GITEA_PASSWORD="$password" \
+        node test/gitea/run-tests.js || status=1
+done
+exit "$status"

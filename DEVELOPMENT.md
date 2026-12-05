@@ -409,8 +409,22 @@ npm run test:gitea       # сборка и проверки, в том числ�
 `test/gitea/gitea.sh` (`npm run test:gitea`) запускает в Docker образ `gitea/gitea` (версия —
 `GITEA_VERSION`, по умолчанию 1.27.2) на свободном порту, ставит модуль, как в README (архив — в
 `/data/gitea`, раздел — в `app.ini`, перезапуск), заводит пользователя и запускает те же проверки с
-`GITEA_URL`, `GITEA_USER` и `GITEA_PASSWORD`. Сценарий проверок заводит репозиторий со схемами через
-API Gitea и проверяет на страницах файлов:
+`GITEA_URL`, `GITEA_USER` и `GITEA_PASSWORD` в каждом браузере из `TEST_BROWSERS` (по умолчанию
+`chromium`):
+
+```bash
+TEST_BROWSERS="chromium firefox" npm run test:gitea
+```
+
+Chromium берётся из кэша playwright или из `CHROMIUM_PATH`. Firefox из кэша playwright требует
+системных библиотек GTK; поэтому для него сценарий запускает сервер playwright
+(`playwright run-server`) в образе `mcr.microsoft.com/playwright` той же версии, что
+`playwright-core`, с сетью хоста, и проверки подключаются к нему (`PLAYWRIGHT_WS`). В этом образе
+`system-ui` и `sans-serif` соответствуют шрифту WenQuanYi Zen Hei без жирного начертания: жирный
+текст иконок на снимках из Firefox выглядит почти обычным, хотя начертание у него, как и в Chromium,
+700. Снимки страницы файла в светлой и тёмной теме — `test/output/gitea-<браузер>-<тема>.png`.
+
+Сценарий проверок заводит репозиторий со схемами через API Gitea и проверяет на страницах файлов:
 
 - схему во фрейме, разметку без режима совместимости, язык браузера, светлую тему, фон — цвет страницы
   Gitea, режим без правки, помощник Gitea и сценарий модуля из `/assets/drakon-flowcharts/`;
