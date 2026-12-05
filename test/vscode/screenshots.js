@@ -204,7 +204,9 @@ async function openFile(window, fileName) {
     await window.keyboard.press("Control+P")
     await window.waitForTimeout(500)
     await window.keyboard.type(fileName)
-    await window.waitForTimeout(800)
+    // Enter до появления найденного файла быстрый переход пропускает
+    await window.waitForSelector(".quick-input-widget .monaco-list-row", { timeout: 30000 })
+    await window.waitForTimeout(300)
     await window.keyboard.press("Enter")
 }
 
@@ -263,6 +265,10 @@ async function takeShot(vscodePath, languagePacks, shot, language) {
 
 async function main() {
     const vscodePath = await downloadAndUnzipVSCode(process.env.VSCODE_VERSION || "stable")
+    // Каталог расширений — с нуля: расширение, оставшееся от прежних прогонов (например, под
+    // прежним именем), тоже открывало бы .drakon, и VS Code показал бы на снимке вопрос о выборе
+    // редактора
+    fs.rmSync(extensionsDir, { recursive: true, force: true })
     fs.mkdirSync(extensionsDir, { recursive: true })
     installExtensions(vscodePath)
     const languagePacks = await prepareLanguagePacks(vscodePath)
