@@ -31,6 +31,8 @@
         p: true, div: true, li: true, pre: true, blockquote: true, ul: true, ol: true,
         h1: true, h2: true, h3: true, h4: true, h5: true, h6: true
     }
+    // Теги, которые только делят текст на строки
+    var simpleTags = { p: true, br: true, div: true, span: true }
     // Поля элементов, которые виджет выводит в формате схемы
     var formattedFields = ["content", "secondary"]
     var htmlStart = /^\s*<(p|div|span|strong|b|em|i|u|s|ul|ol|li|h[1-6]|pre|blockquote|code|br)(\s[^>]*)?\/?>/i
@@ -119,6 +121,31 @@
         return isHtml(text) ? htmlToText(text) : text
     }
 
+    // Текст для окна правки. HTML только из абзацев и переносов строк правится обычным текстом и
+    // записывается обратно обычным текстом: DrakonHub выводит его так же. HTML с оформлением
+    // (жирный, списки) правится как HTML, чтобы оформление не потерялось
+    function editForm(value) {
+        var text = typeof value === "string" ? value : ""
+        if (!isHtml(text)) {
+            return { text: text, html: false }
+        }
+        if (isSimpleHtml(parse(text))) {
+            return { text: htmlToText(text), html: false }
+        }
+        return { text: text, html: true }
+    }
+
+    function isSimpleHtml(source) {
+        for (var node = source.firstChild; node; node = node.nextSibling) {
+            if (node.nodeType === Node.ELEMENT_NODE) {
+                if (!simpleTags[node.nodeName.toLowerCase()] || !isSimpleHtml(node)) {
+                    return false
+                }
+            }
+        }
+        return true
+    }
+
     function usesHtml(diagram) {
         var items = diagram.items
         for (var id in items) {
@@ -184,6 +211,7 @@
         sanitizeHtml: sanitizeHtml,
         htmlToText: htmlToText,
         toPlain: toPlain,
+        editForm: editForm,
         usesHtml: usesHtml,
         prepareForWidget: prepareForWidget,
         toWidget: toWidget,

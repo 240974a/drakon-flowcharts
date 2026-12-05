@@ -1,4 +1,4 @@
-// Разметка веб-панели просмотра схемы ДРАКОН.
+// Разметка веб-панели схемы ДРАКОН: просмотр и правка.
 //
 // Модуль не зависит от vscode: тест собирает ту же разметку с адресами ресурсов обычного
 // http-сервера и проверяет её в браузере вместе с политикой безопасности (CSP).
@@ -12,6 +12,7 @@ const scripts = [
     "vendor/drakonwidget/drakonwidget.js",
     "vendor/drakonwidget/simplewidgets.js",
     "shared/drakon-common.js",
+    "shared/drakon-model.js",
     "webview/color-themes.js",
     "webview/drakon-text.js",
     "webview/viewer.js"
@@ -39,10 +40,11 @@ function escapeAttr(value) {
  * @param {string} params.cspSource источник ресурсов веб-панели (webview.cspSource)
  * @param {string} params.language язык интерфейса VS Code (vscode.env.language)
  * @param {string} [params.colorTheme] цветовая тема схемы (настройка drakonFlowcharts.colorTheme)
+ * @param {boolean} [params.editable] схему можно править: файл не только для чтения
  * @param {string} [params.nonce] разовый ключ для тегов script
  * @returns {string}
  */
-function buildViewerHtml({ resource, cspSource, language, colorTheme = "", nonce = createNonce() }) {
+function buildViewerHtml({ resource, cspSource, language, colorTheme = "", editable = false, nonce = createNonce() }) {
     // DrakonWidget и simplewidgets создают теги <style> из кода, поэтому style-src включает
     // 'unsafe-inline'; скрипты разрешены только с разовым ключом
     const csp = [
@@ -71,8 +73,9 @@ ${links}
 </head>
 
 <body data-language="${escapeAttr(language)}" data-color-theme="${escapeAttr(colorTheme)}"
-    data-images="${escapeAttr(resource(imagesDir) + "/")}">
+    data-editable="${editable ? "true" : "false"}" data-images="${escapeAttr(resource(imagesDir) + "/")}">
     <div id="editor-area"></div>
+    <div id="palette" hidden></div>
     <div id="toolbar">
         <select id="color-theme-select"></select>
         <button id="zoom-out-button" type="button">−</button>

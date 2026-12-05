@@ -1,7 +1,7 @@
 {
   "displayName": "DRAKON Flowcharts",
-  "description": "Просмотр схем ДРАКОН из файлов .drakon (формат DrakonHub)",
-  "viewer.displayName": "Схема ДРАКОН",
+  "description": "Просмотр и правка схем ДРАКОН из файлов .drakon (формат DrakonHub)",
+  "editor.displayName": "Схема ДРАКОН",
   "command.openAsText": "Открыть как текст",
   "command.openDiagram": "Открыть как схему",
   "configuration.title": "Схемы ДРАКОН",

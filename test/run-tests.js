@@ -1,4 +1,4 @@
-// Проверка веб-панели просмотра в Chromium без VS Code.
+// Проверка веб-панели схемы в Chromium без VS Code: просмотр и правка.
 //
 // Тест собирает ту же разметку, что и расширение (src/viewer-html.js), с политикой
 // безопасности (CSP), раздаёт файлы расширения своим http-сервером, подменяет
@@ -66,13 +66,14 @@ const contentTypes = {
     ".drakon": "application/json; charset=utf-8"
 }
 
-function viewerPage(themeName, language, colorTheme) {
+function viewerPage(themeName, language, colorTheme, editable) {
     const theme = themes[themeName]
     const html = buildViewerHtml({
         resource: (file) => "/" + file,
         cspSource: "'self'",
         language: language,
-        colorTheme: colorTheme
+        colorTheme: colorTheme,
+        editable: editable
     })
     const vars = Object.entries(theme.vars).map(([name, value]) => `${name}: ${value};`).join(" ")
     return html
@@ -85,7 +86,7 @@ function startServer() {
         const url = new URL(request.url, "http://localhost")
         if (url.pathname === "/viewer.html") {
             const html = viewerPage(url.searchParams.get("theme") || "light", url.searchParams.get("lang") || "ru",
-                url.searchParams.get("colorTheme") || "")
+                url.searchParams.get("colorTheme") || "", url.searchParams.get("editable") === "1")
             response.writeHead(200, { "Content-Type": contentTypes[".html"] })
             response.end(html)
             return
@@ -130,7 +131,7 @@ function check(condition, description) {
     }
 }
 
-async function openViewer(browser, baseUrl, themeName, language, colorTheme = "") {
+async function openViewer(browser, baseUrl, themeName, language, colorTheme = "", editable = false) {
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 } })
     const errors = []
     page.on("console", (message) => {
@@ -149,7 +150,8 @@ async function openViewer(browser, baseUrl, themeName, language, colorTheme = ""
         }
     })
     await page.addInitScript(vscodeApiStub)
-    await page.goto(`${baseUrl}/viewer.html?theme=${themeName}&lang=${language}&colorTheme=${colorTheme}`)
+    await page.goto(`${baseUrl}/viewer.html?theme=${themeName}&lang=${language}&colorTheme=${colorTheme}` +
+        `&editable=${editable ? 1 : 0}`)
     await page.waitForFunction(() => window.__sent.some((m) => m.type === "ready"))
     return { page, errors }
 }
@@ -477,6 +479,461 @@ function testCommon() {
     check(common.createTranslator("en")("Delete") === "Delete", "в английском интерфейсе меню не переводится")
 }
 
+// ---------------------------------------------------------------------------------------
+// Правка схемы
+// ---------------------------------------------------------------------------------------
+
+// Тексты файла, которые панель отправила расширению (сообщения edit)
+async function sentEdits(page) {
+    return page.evaluate(() => window.__sent.filter((m) => m.type === "edit").map((m) => m.text))
+}
+
+async function lastEditedDiagram(page) {
+    const edits = await sentEdits(page)
+    return edits.length ? JSON.parse(edits[edits.length - 1]) : null
+}
+
+// Строки, которыми текст файла отличается от исходного (тексты одинаковой длины в строках)
+function changedLines(before, after) {
+    const a = before.split("\n")
+    const b = after.split("\n")
+    if (a.length !== b.length) {
+        return -1
+    }
+    return a.filter((line, i) => line !== b[i]).length
+}
+
+async function iconCenter(page, text) {
+    const box = await page.locator(".drakon-icon-content", { hasText: text }).first().boundingBox()
+    return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
+}
+
+// Места вставки виджет рисует на холсте жёлтым (#ffff00); в чёрно-белой теме других жёлтых
+// точек на схеме нет
+async function socketPoints(page) {
+    return page.evaluate(() => {
+        const canvas = document.querySelector("#editor-area canvas")
+        const rect = canvas.getBoundingClientRect()
+        const factor = canvas.width / rect.width
+        const data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data
+        const points = []
+        for (let y = 0; y < canvas.height; y += 2) {
+            for (let x = 0; x < canvas.width; x += 2) {
+                const i = (y * canvas.width + x) * 4
+                if (data[i] === 255 && data[i + 1] === 255 && data[i + 2] === 0) {
+                    points.push({ x: Math.round(rect.left + x / factor), y: Math.round(rect.top + y / factor) })
+                }
+            }
+        }
+        return points
+    })
+}
+
+// Место вставки, ближайшее к точке
+async function clickSocketNear(page, target) {
+    const points = await socketPoints(page)
+    if (!points.length) {
+        return false
+    }
+    points.sort((a, b) => Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y))
+    await page.mouse.click(points[0].x, points[0].y)
+    await page.waitForTimeout(300)
+    return true
+}
+
+async function contextMenuItems(page, point) {
+    await page.mouse.click(point.x, point.y, { button: "right" })
+    await page.waitForTimeout(300)
+    return page.$$eval("#popup-root .context-menu-item", (items) => items.map((item) => item.innerText.trim()))
+}
+
+async function clickMenuItem(page, text) {
+    await page.locator("#popup-root .context-menu-item", { hasText: text }).first().click()
+    await page.waitForTimeout(300)
+}
+
+// Окно правки текста simplewidgets: заголовок, поле, кнопка «Принять» (элемент div.generic-button)
+async function editBox(page) {
+    return page.evaluate(() => {
+        const field = document.querySelector("#popup-root textarea, #popup-root input")
+        if (!field) {
+            return null
+        }
+        const dialog = field.parentElement
+        return { title: dialog.firstElementChild.innerText.trim(), value: field.value }
+    })
+}
+
+async function acceptEditBox(page, value) {
+    await page.fill("#popup-root textarea, #popup-root input", value)
+    await page.locator("#popup-root .generic-button", { hasText: "Принять" }).first().click()
+    await page.waitForTimeout(400)
+}
+
+async function testEditing(browser, baseUrl) {
+    console.log("Правка схемы")
+    const sample = fs.readFileSync(samplePath, "utf8")
+    const { page, errors } = await openViewer(browser, baseUrl, "light", "ru", "paper", true)
+    await postUpdate(page, sample, "atm-withdrawal.drakon")
+
+    check(await page.isVisible("#palette"), "панель вставки показана")
+    check((await page.locator("#palette button").count()) === 22, "на панели отмена, повтор и 20 кнопок вставки")
+    const areaLeft = await page.$eval("#editor-area", (area) => area.getBoundingClientRect().left)
+    check(areaLeft === 40, `схема начинается правее панели вставки (${areaLeft})`)
+    const iconCount = await page.locator(".drakon-icon-content").count()
+
+    // Вставка с панели: место вставки над «Принять карту»
+    await page.click('#palette button[data-image="action.png"]')
+    await page.waitForTimeout(300)
+    const accept = await iconCenter(page, "Принять карту")
+    check(await clickSocketNear(page, { x: accept.x, y: accept.y - 40 }), "кнопка «Действие» показывает места вставки")
+    let edits = await sentEdits(page)
+    check(edits.length === 1, `вставка иконки отправляет расширению новый текст файла (${edits.length})`)
+    let diagram = JSON.parse(edits[0])
+    const inserted = Object.keys(diagram.items).filter((id) => !(id in JSON.parse(sample).items))
+    check(inserted.length === 1 && diagram.items[inserted[0]].type === "action" &&
+        diagram.items[inserted[0]].one === "a1" && diagram.items.b1.one === inserted[0],
+        `новое действие стоит перед «Принять карту» (${inserted.join(",")})`)
+    check(diagram.items.a1.hint === JSON.parse(sample).items.a1.hint, "подсказки иконок (hint) сохраняются")
+    check(edits[0].endsWith("}\n") && edits[0].includes("\n  \"items\": {"), "файл записан с прежним отступом и переводом строки в конце")
+
+    // Расширение подтверждает правку тем же текстом: схема не загружается заново
+    await page.evaluate(() => { document.querySelector("#editor-area canvas").__marker = 1 })
+    await postUpdate(page, edits[0], "atm-withdrawal.drakon")
+    check(await page.evaluate(() => document.querySelector("#editor-area canvas").__marker === 1),
+        "текст, совпадающий с отправленным, схему не перезагружает")
+
+    // Отмена в VS Code: расширение присылает прежний текст, следующая правка идёт от него
+    await page.click('#palette button[data-image="undo.png"]')
+    await page.click('#palette button[data-image="redo.png"]')
+    const history = await page.evaluate(() => window.__sent.filter((m) => m.type === "undo" || m.type === "redo").map((m) => m.type))
+    check(history.join(",") === "undo,redo", `кнопки отмены и повтора передают команду VS Code (${history.join(",")})`)
+    await postUpdate(page, sample, "atm-withdrawal.drakon")
+    check((await page.locator(".drakon-icon-content").count()) === iconCount,
+        "прежний текст от расширения (отмена) возвращает схему без вставленной иконки")
+
+    // Правка текста двойным щелчком
+    const icon = await iconCenter(page, "Принять карту")
+    await page.mouse.dblclick(icon.x, icon.y)
+    await page.waitForTimeout(300)
+    let box = await editBox(page)
+    check(box && box.title === "Текст иконки" && box.value === "Принять карту", `двойной щелчок открывает правку текста (${box && box.title})`)
+    await acceptEditBox(page, "Взять карту")
+    edits = await sentEdits(page)
+    let text = edits[edits.length - 1]
+    diagram = JSON.parse(text)
+    check(diagram.items.a1.content === "Взять карту", "новый текст иконки записан в файл")
+    check(changedLines(sample, text) === 1, `после отмены правка идёт от прежнего текста, в файле изменилась одна строка (${changedLines(sample, text)})`)
+
+    // Удаление: щелчок выделяет иконку, Delete удаляет
+    const pin = await iconCenter(page, "Попыток ввода PIN-кода")
+    await page.mouse.click(pin.x, pin.y)
+    await page.waitForTimeout(200)
+    await page.keyboard.press("Delete")
+    await page.waitForTimeout(300)
+    diagram = await lastEditedDiagram(page)
+    check(!("a2" in diagram.items) && diagram.items.q1.one === "b2", "клавиша Delete удаляет выделенную иконку")
+
+    // Клавиша вставки
+    await page.keyboard.press("q")
+    await page.waitForTimeout(300)
+    check((await socketPoints(page)).length > 0, "клавиша Q показывает места вставки вопроса")
+    await page.keyboard.press("Escape")
+
+    // Название схемы
+    const header = await iconCenter(page, "Выдача наличных")
+    await page.mouse.dblclick(header.x, header.y)
+    await page.waitForTimeout(300)
+    box = await editBox(page)
+    check(box && box.value === "Выдача наличных в банкомате", `двойной щелчок по заголовку открывает правку названия (${box && box.value})`)
+    await acceptEditBox(page, "Банкомат: выдача наличных")
+    diagram = await lastEditedDiagram(page)
+    check(diagram.name === "Банкомат: выдача наличных", "новое название схемы записано в файл")
+
+    // Подсказка из контекстного меню
+    const takeCard = await iconCenter(page, "Взять карту")
+    const menu = await contextMenuItems(page, takeCard)
+    check(menu.includes("Изменить текст") && menu.includes("Подсказка…"), `в меню иконки есть «Подсказка…» (${menu.join(" | ")})`)
+    await clickMenuItem(page, "Подсказка…")
+    box = await editBox(page)
+    check(box && box.value === JSON.parse(sample).items.a1.hint, "окно подсказки показывает текущую подсказку")
+    await acceptEditBox(page, "Новая подсказка")
+    diagram = await lastEditedDiagram(page)
+    check(diagram.items.a1.hint === "Новая подсказка", "новая подсказка записана в файл")
+    check((await tooltipAt(page, "Взять карту")) === "Новая подсказка", "новая подсказка показывается над иконкой")
+    await contextMenuItems(page, takeCard)
+    await clickMenuItem(page, "Подсказка…")
+    await acceptEditBox(page, "")
+    diagram = await lastEditedDiagram(page)
+    check(!("hint" in diagram.items.a1), "пустая подсказка убирает поле hint")
+
+    // Описание схемы из меню заголовка
+    const headerMenu = await contextMenuItems(page, await iconCenter(page, "Банкомат: выдача"))
+    check(headerMenu.includes("Описание схемы…"), "в меню заголовка есть «Описание схемы…»")
+    await clickMenuItem(page, "Описание схемы…")
+    await acceptEditBox(page, "Новое описание")
+    diagram = await lastEditedDiagram(page)
+    check(diagram.description === "Новое описание", "новое описание схемы записано в файл")
+
+    await page.screenshot({ path: path.join(outputDir, "editing.png") })
+    check(errors.length === 0, "ошибок в консоли нет" + (errors.length ? ": " + errors.join("; ") : ""))
+    await page.close()
+}
+
+async function testStyleDialog(browser, baseUrl) {
+    console.log("Окно формата")
+    const sample = fs.readFileSync(samplePath, "utf8")
+    const { page, errors } = await openViewer(browser, baseUrl, "light", "ru", "paper", true)
+    await postUpdate(page, sample, "atm-withdrawal.drakon")
+
+    const accept = await iconCenter(page, "Принять карту")
+    await page.mouse.click(accept.x, accept.y)
+    await page.waitForTimeout(200)
+    const menu = await contextMenuItems(page, accept)
+    check(menu.includes("Формат"), "в меню иконки есть «Формат»")
+    await clickMenuItem(page, "Формат")
+    check(await page.isVisible("#style-dialog"), "«Формат» открывает окно формата")
+    const rows = await page.$$eval("#style-dialog .style-dialog-row > span:first-child", (items) => items.map((i) => i.textContent))
+    check(rows.join(",") === "Заливка,Рамка,Текст,Толщина рамки,Выравнивание текста", `поля формата действия (${rows.join(",")})`)
+
+    await page.locator("#style-dialog .style-dialog-row", { hasText: "Заливка" }).locator("input[type=checkbox]").uncheck()
+    await page.locator("#style-dialog .style-dialog-row", { hasText: "Заливка" }).locator("input[type=color]").fill("#ff0000")
+    await page.locator("#style-dialog .style-dialog-row", { hasText: "Толщина рамки" }).locator("select").selectOption("3")
+    await page.click("#style-dialog button.primary")
+    await page.waitForTimeout(300)
+    let diagram = await lastEditedDiagram(page)
+    const style = diagram && JSON.parse(diagram.items.a1.style || "{}")
+    check(style.iconBack === "#ff0000" && style.borderWidth === 3 && Object.keys(style).length === 2,
+        `стиль иконки записан в файл (${diagram && diagram.items.a1.style})`)
+    const fill = await canvasPixel(page, accept.x - 40 - 100, accept.y - 8)
+    check(fill === "#ff0000", `иконка залита выбранным цветом (${fill})`)
+
+    // Снова «Формат»: поле показывает записанный цвет, «по умолчанию» убирает стиль
+    await contextMenuItems(page, accept)
+    await clickMenuItem(page, "Формат")
+    const color = await page.locator("#style-dialog .style-dialog-row", { hasText: "Заливка" }).locator("input[type=color]").inputValue()
+    check(color === "#ff0000", "окно формата показывает стиль иконки")
+    await page.locator("#style-dialog .style-dialog-row", { hasText: "Заливка" }).locator("input[type=checkbox]").check()
+    await page.locator("#style-dialog .style-dialog-row", { hasText: "Толщина рамки" }).locator("select").selectOption("")
+    await page.click("#style-dialog button.primary")
+    await page.waitForTimeout(300)
+    diagram = await lastEditedDiagram(page)
+    check(!("style" in diagram.items.a1), "стиль по умолчанию убирает поле style")
+
+    // Escape закрывает окно без правки
+    const before = (await sentEdits(page)).length
+    await contextMenuItems(page, accept)
+    await clickMenuItem(page, "Формат")
+    await page.keyboard.press("Escape")
+    check(await page.isHidden("#style-dialog") && (await sentEdits(page)).length === before, "Escape закрывает окно формата без правки")
+
+    // Формат схемы — из меню пустого места
+    const diagramMenu = await contextMenuItems(page, { x: 600, y: 860 })
+    check(diagramMenu.includes("Формат схемы"), `в меню пустого места есть «Формат схемы» (${diagramMenu.join(" | ")})`)
+    await clickMenuItem(page, "Формат схемы")
+    await page.locator("#style-dialog .style-dialog-row", { hasText: "Фон" }).locator("input[type=checkbox]").uncheck()
+    await page.locator("#style-dialog .style-dialog-row", { hasText: "Фон" }).locator("input[type=color]").fill("#ffeecc")
+    await page.click("#style-dialog button.primary")
+    await page.waitForTimeout(300)
+    diagram = await lastEditedDiagram(page)
+    check(JSON.parse(diagram.style || "{}").background === "#ffeecc", `стиль схемы записан в файл (${diagram.style})`)
+
+    check(errors.length === 0, "ошибок в консоли нет" + (errors.length ? ": " + errors.join("; ") : ""))
+    await page.close()
+}
+
+async function testClipboard(browser, baseUrl) {
+    console.log("Буфер обмена")
+    const sample = fs.readFileSync(samplePath, "utf8")
+    const first = await openViewer(browser, baseUrl, "light", "ru", "paper", true)
+    await postUpdate(first.page, sample, "atm-withdrawal.drakon")
+    const accept = await iconCenter(first.page, "Принять карту")
+    await first.page.mouse.click(accept.x, accept.y)
+    await first.page.waitForTimeout(200)
+    await first.page.evaluate(() => document.body.dispatchEvent(new Event("copy", { bubbles: true, cancelable: true })))
+    const clipboard = await first.page.evaluate(() => {
+        const messages = window.__sent.filter((m) => m.type === "setClipboard")
+        return messages.length ? messages[messages.length - 1].clipboard : null
+    })
+    check(clipboard && clipboard.content.items.some((item) => item.content === "Принять карту"),
+        "копирование передаёт расширению иконку для других схем")
+    check((await sentEdits(first.page)).length === 0, "копирование файл не меняет")
+
+    // Вторая схема с HTML: вставленный текст выводится как текст и записывается обычным текстом
+    const second = await openViewer(browser, baseUrl, "light", "ru", "paper", true)
+    const other = JSON.parse(sample)
+    other.items.a2.content = "<p>Попыток ввода <strong>PIN-кода</strong>: 3</p>"
+    await postUpdate(second.page, JSON.stringify(other, null, 2) + "\n", "other.drakon")
+    await second.page.evaluate((value) => window.postMessage({ type: "clipboard", clipboard: value }, "*"), clipboard)
+    await second.page.waitForTimeout(100)
+    await second.page.evaluate(() => document.body.dispatchEvent(new Event("paste", { bubbles: true, cancelable: true })))
+    await second.page.waitForTimeout(300)
+    const target = await iconCenter(second.page, "Карта прочитана?")
+    check(await clickSocketNear(second.page, { x: target.x, y: target.y + 40 }), "вставка показывает места вставки")
+    const diagram = await lastEditedDiagram(second.page)
+    const pasted = diagram && Object.keys(diagram.items).filter((id) => !(id in other.items))
+    check(pasted && pasted.length === 1 && diagram.items[pasted[0]].content === "Принять карту",
+        `иконка из другой схемы вставлена с тем же текстом (${pasted && pasted.map((id) => diagram.items[id].content)})`)
+
+    for (const { page, errors } of [first, second]) {
+        check(errors.length === 0, "ошибок в консоли нет" + (errors.length ? ": " + errors.join("; ") : ""))
+        await page.close()
+    }
+}
+
+async function testEditingHtml(browser, baseUrl) {
+    console.log("Правка текста HTML")
+    const diagram = JSON.parse(fs.readFileSync(samplePath, "utf8"))
+    diagram.items.a1.content = "<p>Принять карту</p>"
+    diagram.items.q1.content = "<p>Карта <strong>прочитана</strong>?</p>"
+    const { page, errors } = await openViewer(browser, baseUrl, "light", "ru", "paper", true)
+    await postUpdate(page, JSON.stringify(diagram, null, 2) + "\n", "atm-withdrawal.drakon")
+
+    // Абзацы без оформления правятся обычным текстом
+    let point = await iconCenter(page, "Принять карту")
+    await page.mouse.dblclick(point.x, point.y)
+    await page.waitForTimeout(300)
+    let box = await editBox(page)
+    check(box && box.title === "Текст иконки" && box.value === "Принять карту", `HTML без оформления правится обычным текстом (${box && box.value})`)
+    await acceptEditBox(page, "Взять карту\nсразу")
+    let saved = await lastEditedDiagram(page)
+    check(saved.items.a1.content === "Взять карту\nсразу", "и записывается обычным текстом")
+
+    // HTML с оформлением правится как HTML
+    point = await iconCenter(page, "Карта прочитана?")
+    await page.mouse.dblclick(point.x, point.y)
+    await page.waitForTimeout(300)
+    box = await editBox(page)
+    check(box && box.title === "Текст иконки (HTML)" && box.value === diagram.items.q1.content,
+        `HTML с оформлением правится как HTML (${box && box.title})`)
+    await acceptEditBox(page, "<p>Карта <em>прочитана</em>?</p>")
+    saved = await lastEditedDiagram(page)
+    check(saved.items.q1.content === "<p>Карта <em>прочитана</em>?</p>", "исправленный HTML записан в файл")
+
+    // Последний HTML убран: схема переходит на обычный текст, знак < выводится как есть
+    await page.mouse.dblclick(point.x, point.y)
+    await page.waitForTimeout(300)
+    await acceptEditBox(page, "x < y?")
+    saved = await lastEditedDiagram(page)
+    check(saved.items.q1.content === "x < y?", "обычный текст со знаком < записан как есть")
+    check((await page.locator(".drakon-icon-content", { hasText: "x < y?" }).count()) === 1, "и выведен как есть")
+
+    // Первый HTML в схеме с обычным текстом: схема переходит на HTML
+    point = await iconCenter(page, "Взять карту")
+    await page.mouse.dblclick(point.x, point.y)
+    await page.waitForTimeout(300)
+    await acceptEditBox(page, "<p>Взять <strong>карту</strong></p>")
+    await page.waitForTimeout(400)
+    const strong = await page.evaluate(() => {
+        const icon = [...document.querySelectorAll(".drakon-icon-content")].find((e) => e.innerText.includes("Взять"))
+        return icon ? icon.querySelectorAll("strong").length : -1
+    })
+    check(strong === 1, "текст HTML, введённый в схеме без HTML, выводится с оформлением")
+
+    check(errors.length === 0, "ошибок в консоли нет" + (errors.length ? ": " + errors.join("; ") : ""))
+    await page.close()
+}
+
+async function testReadOnly(browser, baseUrl) {
+    console.log("Файл только для чтения")
+    const sample = fs.readFileSync(samplePath, "utf8")
+    const { page, errors } = await openViewer(browser, baseUrl, "light", "ru", "paper", false)
+    await postUpdate(page, sample, "atm-withdrawal.drakon")
+    check(await page.isHidden("#palette"), "панели вставки нет")
+    const point = await iconCenter(page, "Принять карту")
+    await page.mouse.click(point.x, point.y)
+    await page.keyboard.press("Delete")
+    await page.keyboard.press("a")
+    await page.waitForTimeout(300)
+    check((await socketPoints(page)).length === 0, "клавиши вставки не действуют")
+    const menu = await contextMenuItems(page, point)
+    check(!menu.includes("Подсказка…") && !menu.includes("Удалить"), `в меню нет правки (${menu.join(" | ")})`)
+    await page.keyboard.press("Escape")
+    check((await sentEdits(page)).length === 0, "файл не меняется")
+    check(errors.length === 0, "ошибок в консоли нет" + (errors.length ? ": " + errors.join("; ") : ""))
+    await page.close()
+}
+
+function testModel() {
+    console.log("Модель файла (shared/drakon-model.js)")
+    const sandbox = {}
+    vm.runInNewContext(fs.readFileSync(path.join(root, "shared", "drakon-model.js"), "utf8"), sandbox)
+    const model = sandbox.DrakonModel
+    const sample = fs.readFileSync(samplePath, "utf8")
+
+    const format = model.detectFormat(sample)
+    check(format.indent === "  " && format.newline === "\n" && format.finalNewline, "оформление образца: два пробела, \\n, перевод строки в конце")
+    check(model.serialize(JSON.parse(sample), format) === sample, "образец записывается без изменений")
+    const tabs = JSON.stringify(JSON.parse(sample), null, "\t").replace(/\n/g, "\r\n")
+    check(model.serialize(JSON.parse(tabs), model.detectFormat(tabs)) === tabs, "табуляция и CRLF без перевода строки в конце сохраняются")
+    const compact = JSON.stringify(JSON.parse(sample))
+    check(model.serialize(JSON.parse(compact), model.detectFormat(compact)) === compact, "файл в одну строку остаётся в одну строку")
+
+    let diagram = JSON.parse(sample)
+    const keys = Object.keys(diagram.items.a1).join(",")
+    model.applyEdit(diagram, { changes: [{ id: "a1", op: "update", fields: { content: "Взять карту" } }] })
+    const text = model.serialize(diagram, format)
+    check(Object.keys(diagram.items.a1).join(",") === keys && diagram.items.a1.hint === JSON.parse(sample).items.a1.hint,
+        "изменение элемента сохраняет порядок полей и поле hint")
+    check(changedLines(sample, text) === 1, "правка текста одной иконки меняет одну строку файла")
+
+    diagram = JSON.parse(sample)
+    model.applyEdit(diagram, { changes: [
+        { id: "n1", op: "insert", fields: { id: "n1", type: "action", content: "Новое", secondary: "", one: "q1" } },
+        { id: "a1", op: "update", fields: { one: "n1", hint: "" } },
+        { id: "a2", op: "delete" },
+        { op: "update", fields: { name: "Другое название", description: null } }
+    ] })
+    check(JSON.stringify(diagram.items.n1) === JSON.stringify({ type: "action", content: "Новое", one: "q1" }),
+        "вставка: элемент без поля id и пустых полей")
+    check(diagram.items.a1.one === "n1" && !("hint" in diagram.items.a1), "пустое значение убирает поле")
+    check(!("a2" in diagram.items), "удаление элемента")
+    check(diagram.name === "Другое название" && !("description" in diagram), "изменение без id меняет свойства схемы")
+
+    diagram = JSON.parse(sample)
+    model.applyEdit(diagram, { changes: [{ id: "a1", op: "update", fields: { content: "x", one: "q1" } }] },
+        (name, value) => (name === "content" ? "[" + value + "]" : value))
+    check(diagram.items.a1.content === "[x]" && diagram.items.a1.one === "q1", "поля переводятся функцией convertField")
+
+    let thrown = false
+    try {
+        model.applyEdit(JSON.parse(sample), { changes: [{ id: "a1", op: "move", fields: {} }] })
+    } catch (error) {
+        thrown = true
+    }
+    check(thrown, "неизвестная операция правки — исключение")
+}
+
+function testTextRange() {
+    console.log("Изменившаяся часть текста (src/text-range.js)")
+    const { changedRange } = require("../src/text-range")
+    const apply = (oldText, newText) => {
+        const r = changedRange(oldText, newText)
+        return oldText.slice(0, r.start) + newText.slice(r.start, r.newEnd) + oldText.slice(r.oldEnd)
+    }
+    const r = changedRange("abcdef", "abXYef")
+    check(r.start === 2 && r.oldEnd === 4 && r.newEnd === 4, "заменяется только середина")
+    const same = changedRange("abc", "abc")
+    check(same.start === 3 && same.oldEnd === 3 && same.newEnd === 3, "одинаковые тексты: пустая замена")
+    const emoji = changedRange("a\u{1F600}b", "a\u{1F603}b")
+    check(emoji.start === 1 && emoji.oldEnd === 3 && emoji.newEnd === 3, "суррогатная пара с общей первой половиной не разрезается")
+    const tail = changedRange("x😀", "y🈀")
+    check(tail.oldEnd === 3 && tail.newEnd === 3, "суррогатная пара с общей второй половиной не разрезается")
+
+    const alphabet = ["a", "b", "\n", "\u{1F600}", "\u{1F603}", "\u{1F4A9}", "я"]
+    const random = (n) => Array.from({ length: n }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("")
+    let ok = true
+    for (let i = 0; i < 2000 && ok; i++) {
+        const a = random(Math.floor(Math.random() * 12))
+        const b = random(Math.floor(Math.random() * 12))
+        const range = changedRange(a, b)
+        const splits = (text, at) => at > 0 && at < text.length &&
+            text.charCodeAt(at - 1) >= 0xd800 && text.charCodeAt(at - 1) <= 0xdbff
+        ok = apply(a, b) === b && !splits(a, range.start) && !splits(a, range.oldEnd) && !splits(b, range.newEnd)
+    }
+    check(ok, "на случайных текстах замена даёт новый текст и не разрезает пары")
+}
+
 // Сборка Chromium, которую ждёт playwright-core, может быть не скачана: тогда берётся самая
 // новая из кэша
 function findChromium() {
@@ -514,6 +971,8 @@ function findChromium() {
 async function main() {
     fs.mkdirSync(outputDir, { recursive: true })
     testCommon()
+    testModel()
+    testTextRange()
 
     const server = await startServer()
     const baseUrl = `http://127.0.0.1:${server.address().port}`
@@ -529,6 +988,11 @@ async function main() {
         await testTooltips(browser, baseUrl)
         await testHtmlText(browser, baseUrl)
         await testEnglish(browser, baseUrl)
+        await testEditing(browser, baseUrl)
+        await testStyleDialog(browser, baseUrl)
+        await testClipboard(browser, baseUrl)
+        await testEditingHtml(browser, baseUrl)
+        await testReadOnly(browser, baseUrl)
     } finally {
         await browser.close()
         server.close()

@@ -27,11 +27,12 @@
     "drakonhub"
   ],
   "main": "./src/extension.js",
+  "l10n": "./l10n",
   "contributes": {
     "customEditors": [
       {
-        "viewType": "drakonFlowcharts.viewer",
-        "displayName": "%viewer.displayName%",
+        "viewType": "drakonFlowcharts.editor",
+        "displayName": "%editor.displayName%",
         "selector": [
           {
             "filenamePattern": "*.drakon"
@@ -88,7 +89,7 @@
       "editor/title": [
         {
           "command": "drakonFlowcharts.openAsText",
-          "when": "activeCustomEditorId == drakonFlowcharts.viewer",
+          "when": "activeCustomEditorId == drakonFlowcharts.editor",
           "group": "navigation"
         },
         {
@@ -100,7 +101,7 @@
       "commandPalette": [
         {
           "command": "drakonFlowcharts.openAsText",
-          "when": "activeCustomEditorId == drakonFlowcharts.viewer"
+          "when": "activeCustomEditorId == drakonFlowcharts.editor"
         },
         {
           "command": "drakonFlowcharts.openDiagram",

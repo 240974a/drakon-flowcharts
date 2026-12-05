@@ -3,8 +3,8 @@
 // Страница проверяет то, на чём будет держаться расширение VS Code:
 // - виджет понимает наши файлы .drakon без перевода формата;
 // - правки виджет сообщает списком изменений элементов (pushEdit), и по ним модель файла
-//   обновляется без перестроения всего JSON: порядок ключей сохраняется, diff в git остаётся
-//   коротким.
+//   (shared/drakon-model.js, общая с расширением) обновляется без перестроения всего JSON:
+//   порядок ключей и оформление файла сохраняются, diff в git остаётся коротким.
 (function () {
     "use strict"
 
@@ -73,6 +73,8 @@
     // Модель открытого файла: её и сохраняем; виджету передаётся глубокая копия
     var state = {
         diagram: null,
+        // Оформление открытого файла (DrakonModel.detectFormat)
+        format: null,
         fileName: "",
         diagramId: "",
         dirty: false,
@@ -146,6 +148,7 @@
         }
 
         state.diagram = diagram
+        state.format = DrakonModel.detectFormat(text)
         state.fileName = fileName
         state.diagramId = fileName
         setDirty(false)
@@ -184,9 +187,9 @@
         setDirty(false)
     }
 
-    // Отступ в два пробела — как в образцах samples/
+    // Файл записывается в том же оформлении, в каком открыт: отступ, перевод строки
     function serialize(diagram) {
-        return JSON.stringify(diagram, null, 2) + "\n"
+        return DrakonModel.serialize(diagram, state.format)
     }
 
     function showEmpty(message) {
@@ -215,49 +218,13 @@
     // Изменение без id относится к свойствам самой диаграммы (name, params, style)
     function pushEdit(edit) {
         appendLog(edit)
-        for (var change of edit.changes) {
-            if (change.id) {
-                applyItemChange(state.diagram, change)
-            } else {
-                Object.assign(state.diagram, change.fields)
-            }
+        try {
+            DrakonModel.applyEdit(state.diagram, edit)
+        } catch (ex) {
+            widgets.showErrorSnack(ex.message)
         }
         setDirty(true)
         updateJsonView()
-    }
-
-    // Object.assign сохраняет позицию существующих ключей, новые ключи добавляются в конец
-    function applyItemChange(diagram, change) {
-        if (!diagram.items) {
-            diagram.items = {}
-        }
-
-        switch (change.op) {
-            case "insert":
-                diagram.items[change.id] = change.fields
-                break
-            case "update":
-                if (!diagram.items[change.id]) {
-                    diagram.items[change.id] = {}
-                }
-                Object.assign(diagram.items[change.id], change.fields)
-                removeEmptyFields(diagram.items[change.id], change.fields)
-                break
-            case "delete":
-                delete diagram.items[change.id]
-                break
-            default:
-                widgets.showErrorSnack("Неизвестная операция правки: " + change.op)
-        }
-    }
-
-    // Виджет снимает поле значением "" или null; в файле такое поле не хранится
-    function removeEmptyFields(item, fields) {
-        for (var key in fields) {
-            if (fields[key] === "" || fields[key] === null || fields[key] === undefined) {
-                delete item[key]
-            }
-        }
     }
 
     function appendLog(edit) {

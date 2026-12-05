@@ -1,7 +1,8 @@
 # DRAKON Flowcharts
 
-View DRAKON flowcharts right in VS Code. Open a `.drakon` file (the DrakonHub format) and it shows up
-as a diagram; edit the JSON text next to it and the diagram redraws as you type.
+View and edit DRAKON flowcharts right in VS Code. Open a `.drakon` file (the DrakonHub format) and it
+shows up as a diagram that you edit the way you do in DrakonHub: every change goes straight into the
+JSON file, and edits of the JSON text redraw the diagram as you type.
 
 [Описание на русском](README.ru.md)
 
@@ -27,8 +28,8 @@ three ways back to an earlier step and not a single crossing.
 
 ## Features
 
-- `.drakon` files open as a diagram by default. The diagram is read-only for now: double-click an
-  icon to see its full text, click the link mark of an action to open the link.
+- `.drakon` files open as a diagram by default, ready for editing (see [Editing](#editing)). Click
+  the link mark of an action to open the link.
 - The diagram follows the file: edits in the text editor, `git checkout` and changes on disk redraw
   it immediately.
 - Four color themes, chosen on the diagram toolbar or with the `drakonFlowcharts.colorTheme` setting:
@@ -48,6 +49,29 @@ three ways back to an earlier step and not a single crossing.
   ![A DRAKON diagram and its JSON text side by side](media/screenshot-split-en.png)
 
 - English and Russian interface, following the VS Code display language.
+
+## Editing
+
+- **Insert an icon:** pick it on the palette on the left, or press `A` (action), `Q` (question),
+  `S` (choice), `C` (case), `L` (loop) or `B` (branch), then click one of the yellow insertion points.
+- **Edit text:** double-click an icon, or select it and press `Enter`. Right-click opens the menu:
+  text, upper text, link, format, delete, and two items of this extension: **Tooltip…** (the `hint`
+  field) and, on the title, **Flowchart description…**.
+- **Select:** click an icon; `Shift` + drag draws a selection frame; the arrow keys move the
+  selection to the neighboring icon.
+- **Move icons:** cut (`Ctrl+X`), paste (`Ctrl+V`) and click an insertion point. Copied icons can be
+  pasted into another diagram open in VS Code.
+- **Delete:** `Delete` or `Backspace`.
+- **Format:** fill, border and text colors, border width and text alignment of icons; background,
+  lines and default icon colors of the whole diagram (right-click empty space, **Flowchart format**).
+- **Silhouette:** the silhouette button on the palette turns a primitive into a silhouette and back.
+- **Undo and redo** belong to VS Code (`Ctrl+Z`, `Ctrl+Y`, the palette buttons) and are shared with
+  the text editor; `Ctrl+S` saves the file.
+
+Every change is written to the `.drakon` file at once and touches only its own lines: the rest of the
+file keeps its key order and indentation, so `git diff` stays short. Formatted text from DrakonHub
+(bold, lists) is edited as HTML, plain paragraphs as plain text. A file from a read-only source, such
+as a version from git history, opens for viewing only.
 
 ## The "By meaning" theme
 
@@ -84,8 +108,9 @@ a field this extension adds to the format:
 }
 ```
 
-Keep the icon text short and put the details into `hint`. DrakonWidget and DrakonHub do not show
-this field, but DrakonHub keeps it when you import the file and edit the icon there.
+Keep the icon text short and put the details into `hint`; edit it with **Tooltip…** in the icon's
+menu. DrakonWidget and DrakonHub do not show this field, but DrakonHub keeps it when you import the
+file and edit the icon there.
 
 ## The file format
 
@@ -106,8 +131,7 @@ tags are kept, without attributes, so a file cannot run scripts or restyle the e
 
 ## Roadmap
 
-Editing diagrams in VS Code, the way DrakonHub does it: inserting and moving icons, editing text,
-undo and redo, with every change written back to the `.drakon` file.
+A rich text editor for icon text, as in DrakonHub: bold, italics and lists without writing HTML.
 
 ## Credits
 

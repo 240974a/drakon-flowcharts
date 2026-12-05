@@ -1,13 +1,13 @@
-// Расширение VS Code: просмотр схем ДРАКОН из файлов .drakon (формат DrakonHub).
+// Расширение VS Code: просмотр и правка схем ДРАКОН из файлов .drakon (формат DrakonHub).
 "use strict"
 
 const vscode = require("vscode")
-const { DrakonViewerProvider, viewType } = require("./viewer-provider")
+const { DrakonEditorProvider, viewType } = require("./viewer-provider")
 
 /** @param {vscode.ExtensionContext} context */
 function activate(context) {
     context.subscriptions.push(
-        DrakonViewerProvider.register(context),
+        DrakonEditorProvider.register(context),
         vscode.commands.registerCommand("drakonFlowcharts.openAsText", (uri) => reopenWith(uri, "default")),
         vscode.commands.registerCommand("drakonFlowcharts.openDiagram", (uri) => reopenWith(uri, viewType))
     )

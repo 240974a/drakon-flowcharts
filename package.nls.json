@@ -1,7 +1,7 @@
 {
   "displayName": "DRAKON Flowcharts",
-  "description": "View DRAKON flowcharts stored in .drakon files (DrakonHub format)",
-  "viewer.displayName": "DRAKON flowchart",
+  "description": "View and edit DRAKON flowcharts stored in .drakon files (DrakonHub format)",
+  "editor.displayName": "DRAKON flowchart",
   "command.openAsText": "Open as Text",
   "command.openDiagram": "Open as Flowchart",
   "configuration.title": "DRAKON Flowcharts",

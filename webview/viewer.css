@@ -108,3 +108,150 @@ body {
 #message button:hover {
     background: var(--vscode-button-hoverBackground);
 }
+
+/* Панель вставки слева: видна, когда схему можно править */
+#palette {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 40px;
+    z-index: 10;
+    box-sizing: border-box;
+    padding: 4px 4px;
+    overflow-y: auto;
+    scrollbar-width: none;
+    border-right: 1px solid var(--vscode-widget-border, var(--vscode-editorWidget-border, transparent));
+    background: var(--vscode-editorWidget-background);
+}
+
+#palette[hidden] {
+    display: none;
+}
+
+html.editing #editor-area {
+    left: 40px;
+}
+
+#palette button {
+    display: block;
+    width: 32px;
+    height: 32px;
+    margin: 0 0 2px 0;
+    padding: 2px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: transparent;
+    cursor: pointer;
+}
+
+#palette button:hover {
+    border-color: var(--vscode-focusBorder);
+    background: var(--vscode-toolbar-hoverBackground);
+}
+
+#palette button:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: -1px;
+}
+
+#palette img {
+    display: block;
+    width: 26px;
+    height: 26px;
+}
+
+/* Картинки панели — светлые плитки с серыми линиями; в тёмной теме они инвертируются, а
+   поворот оттенка возвращает цветам заливки их прежний оттенок */
+html.dark-theme #palette img {
+    filter: invert(0.88) hue-rotate(180deg);
+}
+
+.palette-space {
+    height: 8px;
+}
+
+/* Окно формата иконки и схемы */
+#style-dialog-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+}
+
+#style-dialog {
+    position: absolute;
+    min-width: 260px;
+    padding: 10px 12px;
+    border: 1px solid var(--vscode-widget-border, var(--vscode-editorWidget-border, transparent));
+    border-radius: 4px;
+    color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+    background: var(--vscode-editorWidget-background);
+    box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
+}
+
+.style-dialog-title {
+    margin-bottom: 8px;
+    font-weight: bold;
+}
+
+.style-dialog-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0;
+}
+
+.style-dialog-row > span:first-child {
+    flex: 1;
+}
+
+.style-dialog-row input[type="color"] {
+    width: 40px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid var(--vscode-input-border, transparent);
+    background: transparent;
+}
+
+.style-dialog-row select {
+    height: 24px;
+    border: 1px solid var(--vscode-dropdown-border, transparent);
+    color: var(--vscode-dropdown-foreground);
+    background: var(--vscode-dropdown-background);
+    font: inherit;
+}
+
+.style-dialog-default {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    color: var(--vscode-descriptionForeground);
+}
+
+.style-dialog-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.style-dialog-buttons button {
+    height: 26px;
+    padding: 0 12px;
+    border: 1px solid var(--vscode-button-border, transparent);
+    border-radius: 2px;
+    color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+    background: var(--vscode-button-secondaryBackground, transparent);
+    font: inherit;
+    cursor: pointer;
+}
+
+.style-dialog-buttons button.primary {
+    color: var(--vscode-button-foreground);
+    background: var(--vscode-button-background);
+}
+
+.style-dialog-buttons button:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: 1px;
+}
